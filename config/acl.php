@@ -19,7 +19,10 @@ return [
         'users' => ['manage'],
         'gatekeepers' => ['manage'],
         'teams' => ['manage'],
-        'reports' => ['manage', 'all', 'keys', 'users', 'gatekeepers', 'teams'],
+        // all: every report. member-activity is watchdog-protected: each run is logged.
+        'reports' => ['manage', 'all', 'keys', 'users', 'gatekeepers', 'teams', 'member-activity'],
+        // Read the watchdog: who looked at other members' information, when and why.
+        'watchdog' => ['view'],
         'roles' => ['manage'],
         'forms' => ['manage'],
         // Developer tools: /devinfo, and outside production the synthetic data tools.
