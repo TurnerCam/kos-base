@@ -294,6 +294,12 @@ class User extends Authenticatable implements AuditableContract
             ->exists();
     }
 
+    // can the user run this report? reports:all gives every report
+    public function can_view_report(string $report): bool
+    {
+        return $this->is_allowed('reports', 'all') || $this->is_allowed('reports', $report);
+    }
+
     // can the user program the system?
     public function is_superuser()
     {
