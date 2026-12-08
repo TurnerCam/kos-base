@@ -26,7 +26,7 @@
 
     function lineOrBar(spec) {
         var next = 0;
-        var many = spec.labels.length > 40;
+        var many = spec.labels.length > 100;
         var datasets = spec.series.map(function (s) {
             var color = s.color || (s.faint ? FAINT : COLORS[next++ % COLORS.length]);
             var set = { label: s.label, data: s.data, backgroundColor: color, borderColor: color };
@@ -37,6 +37,12 @@
                 set.fill = !!s.fill;
                 if (s.fill) {
                     set.backgroundColor = color + '22';
+                }
+                if (s.pointColors) {
+                    // Marked points: their own colour, and a little larger.
+                    set.pointBackgroundColor = s.pointColors.map(function (c) { return c || color; });
+                    set.pointBorderColor = set.pointBackgroundColor;
+                    set.pointRadius = s.pointColors.map(function (c) { return c ? 5 : (many ? 0 : 3); });
                 }
             }
             return set;
@@ -108,13 +114,47 @@
         };
     }
 
+    // Only the last n points of a chart with a window (see App\Statistics\Chart::window). Coloured
+    // points keep their colour only while the window is small enough.
+    function lastPoints(spec, n) {
+        var from = Math.max(0, spec.labels.length - n);
+        var keepColours = !spec.window.coloursUpTo || n <= spec.window.coloursUpTo;
+        var shown = Object.assign({}, spec, { labels: spec.labels.slice(from) });
+        shown.series = spec.series.map(function (s) {
+            var copy = Object.assign({}, s, { data: s.data.slice(from) });
+            copy.pointColors = s.pointColors && keepColours ? s.pointColors.slice(from) : undefined;
+            return copy;
+        });
+        return shown;
+    }
+
+    function draw(canvas, spec) {
+        if (canvas.kosChart) {
+            canvas.kosChart.destroy();
+        }
+        canvas.kosChart = new Chart(canvas, spec.type === 'matrix' ? heatmap(spec) : lineOrBar(spec));
+    }
+
     function drawAll() {
         document.querySelectorAll('canvas[data-kos-chart]').forEach(function (canvas) {
             if (canvas.kosChart) {
                 return;
             }
             var spec = JSON.parse(canvas.getAttribute('data-kos-chart'));
-            canvas.kosChart = new Chart(canvas, spec.type === 'matrix' ? heatmap(spec) : lineOrBar(spec));
+            if (!spec.window) {
+                draw(canvas, spec);
+                return;
+            }
+            var block = canvas.closest('.kos-chart-block');
+            var slider = block.querySelector('[data-kos-window]');
+            var label = block.querySelector('[data-kos-window-label]');
+            var show = function () {
+                var n = parseInt(slider.value, 10);
+                label.textContent = n + ' ' + spec.window.unit;
+                draw(canvas, lastPoints(spec, n));
+            };
+            slider.addEventListener('input', show);
+            show();
         });
     }
 
