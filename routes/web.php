@@ -84,7 +84,12 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'can:manage-reports'])->group(function () {
     Route::get('/reports', [ReportsController::class, 'index'])->name('reports');
     Route::get('/reports/member-status-report', [ReportsController::class, 'member_status_report'])->middleware(['auth', 'can:view-user-reports'])->name('reports.member-status-report');
-    Route::get('/reports/member-activity-report', [ReportsController::class, 'member_activity_report'])->middleware(['auth', 'can:view-gatekeeper-reports'])->name('reports.member-activity-report');
+    // Watchdog-protected: every run and export is logged in the watchdog
+    Route::middleware('can:watchdog-member-activity-report')->group(function () {
+        Route::get('/reports/member-activity-report', [ReportsController::class, 'member_activity_report'])->name('reports.member-activity-report');
+        Route::post('/reports/member-activity-report', [ReportsController::class, 'member_activity_run'])->name('reports.member-activity-run');
+        Route::post('/reports/member-activity-report/export', [ReportsController::class, 'member_activity_export'])->name('reports.member-activity-export');
+    });
 });
 
 // Gatekeeper sync and key authentication routes
