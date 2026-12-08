@@ -16,7 +16,7 @@ final class Catalogue
     public static function all(): array
     {
         return [
-            new R\DailyVisitors,
+            new R\MemberVisits,
             new R\Interviews,
             new R\InterviewOutcomes,
             new R\Retention,
