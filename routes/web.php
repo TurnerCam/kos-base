@@ -13,6 +13,7 @@ use App\Http\Controllers\MembersController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SlackInviteController;
+use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\SyntheticDataCheckController;
 use App\Http\Controllers\TeamsController;
 use App\Http\Controllers\UsersController;
@@ -35,6 +36,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/', [DashboardController::class, 'index']);
     Route::get('/dashboard', [DashboardController::class, 'index']);
     Route::get('/home', [DashboardController::class, 'index']);
+});
+
+// Statistics: reports about the lab as a whole, for every member
+Route::middleware('auth')->group(function () {
+    Route::get('/statistics', [StatisticsController::class, 'index'])->name('statistics');
+    Route::get('/statistics/{report}', [StatisticsController::class, 'show'])->where('report', '[a-z0-9-]+')->name('statistics.show');
 });
 
 // Gatekeeper Management
