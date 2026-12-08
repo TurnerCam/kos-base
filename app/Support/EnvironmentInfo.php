@@ -26,7 +26,6 @@ class EnvironmentInfo
         'jeroennoten/laravel-adminlte',
         'owen-it/laravel-auditing',
         'intervention/image',
-        'consoletvs/charts',
         'spatie/laravel-google-calendar',
         'guzzlehttp/guzzle',
         'laravel/tinker',

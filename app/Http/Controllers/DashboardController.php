@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Charts\LabActivityChart;
 use App\Models\Gatekeeper;
 use App\Models\User;
+use App\Statistics\Period;
+use App\Statistics\Reports\DailyVisitors;
 use Carbon\Carbon;
 use Spatie\GoogleCalendar\Event;
 
@@ -35,7 +36,8 @@ class DashboardController extends Controller
         }));
         $events = $events->slice(0, 9);
 
-        $lab_activity_chart = new LabActivityChart;
+        // The last 30 days of visits, also on the Statistics page as Daily visitors.
+        $lab_activity_chart = (new DailyVisitors)->charts(new Period)[0]->toArray();
 
         return view('dashboard.index', compact(
             'latest_members',
