@@ -1,5 +1,15 @@
 {{-- One chart, drawn in the browser by public/js/kos-charts.js. $chart is App\Statistics\Chart::toArray(). --}}
 @props(['chart'])
-<div class="kos-chart" style="position: relative; height: {{ $chart['height'] ?? ($chart['type'] === 'matrix' ? 260 : 320) }}px;">
-    <canvas data-kos-chart="{{ json_encode($chart) }}" role="img" aria-label="{{ $chart['title'] ?? 'Chart' }}"></canvas>
+<div class="kos-chart-block">
+    @isset($chart['window'])
+        @php($window = $chart['window'])
+        <div class="d-flex align-items-center mb-2">
+            <label class="mb-0 mr-3 text-nowrap" for="{{ $id = 'kos-window-'.uniqid() }}">Last <span data-kos-window-label>{{ $window['default'] }} {{ $window['unit'] }}</span></label>
+            <input type="range" class="custom-range" style="max-width: 320px;" id="{{ $id }}" data-kos-window
+                min="{{ $window['min'] }}" max="{{ $window['max'] }}" step="{{ $window['step'] }}" value="{{ $window['default'] }}">
+        </div>
+    @endisset
+    <div class="kos-chart" style="position: relative; height: {{ $chart['height'] ?? ($chart['type'] === 'matrix' ? 260 : 320) }}px;">
+        <canvas data-kos-chart="{{ json_encode($chart) }}" role="img" aria-label="{{ $chart['title'] ?? 'Chart' }}"></canvas>
+    </div>
 </div>
