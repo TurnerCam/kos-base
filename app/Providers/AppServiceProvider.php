@@ -82,8 +82,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Model::class, 'App\Policies\ModelPolicy');
 
         // if superuser, disregard all other gates
+        // Superusers pass every check, except the watchdog's: a watchdog-protected report or the
+        // watchdog itself needs the permission through a role, like everyone else (superusers who
+        // aren't on the Board don't get more than the Board).
         Gate::before(function ($user, $ability) {
-            if ($user->is_superuser()) {
+            if ($user->is_superuser() && ! str_starts_with($ability, 'watchdog-')) {
                 return true;
             }
         });
@@ -112,12 +115,22 @@ class AppServiceProvider extends ServiceProvider
             return Auth::user()->is_allowed('reports', 'manage');
         });
 
+        // reports:all gives every report
         Gate::define('view-user-reports', function ($user) {
-            return Auth::user()->is_allowed('reports', 'users');
+            return $user->can_view_report('users');
         });
 
         Gate::define('view-gatekeeper-reports', function ($user) {
-            return Auth::user()->is_allowed('reports', 'gatekeepers');
+            return $user->can_view_report('gatekeepers');
+        });
+
+        // Watchdog-protected: every run is logged in the watchdog (no superuser shortcut, above)
+        Gate::define('watchdog-member-activity-report', function ($user) {
+            return $user->can_view_report('member-activity');
+        });
+
+        Gate::define('watchdog-view-log', function ($user) {
+            return $user->is_allowed('watchdog', 'view');
         });
 
         Gate::define('manage-users-keys', function ($user) {
