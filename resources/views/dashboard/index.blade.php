@@ -19,10 +19,10 @@
 
 <div class="row">
   <section class="col-md-9">
-      {{-- Lab Activity Graph --}}
+      {{-- Member visits per day --}}
          <div class="card">
           <div class="card-header border-0">
-            <h3 class="card-title small">Lab Activity</h3>
+            <h3 class="card-title small">Member visits per day</h3>
             <div class="card-tools">
             </div>
           </div>
