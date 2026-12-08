@@ -201,6 +201,12 @@ return [
             'url' => '/gatekeepers/tools',
             'icon' => 'fas fa-tools fa-fw',
         ],
+        [
+            'text' => 'Statistics',
+            'url' => '/statistics',
+            'icon' => 'fas fa-fw fa-chart-bar',
+            'active' => ['statistics', 'statistics/*'],
+        ],
         /*        [
             'text' => 'Request Training',
             'url'  => '/teams/training',
