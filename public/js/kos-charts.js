@@ -114,18 +114,34 @@
         };
     }
 
-    // Only the last n points of a chart with a window (see App\Statistics\Chart::window). Coloured
-    // points keep their colour only while the window is small enough.
-    function lastPoints(spec, n) {
+    // What a chart with a window (see App\Statistics\Chart::window) shows at slider value n: the last
+    // n points, or, above the blocks threshold, enough whole blocks (such as weeks) to cover n,
+    // rounding up. Returns the chart to draw and the slider's label.
+    function windowed(spec, n) {
+        var w = spec.window, blocks = w.blocks;
+        if (blocks && n > blocks.above) {
+            var count = Math.min(Math.ceil(n / blocks.size), blocks.labels.length);
+            var start = blocks.labels.length - count;
+            return {
+                label: count + ' ' + blocks.unit,
+                spec: Object.assign({}, spec, {
+                    labels: blocks.labels.slice(start),
+                    series: blocks.series.map(function (s) { return Object.assign({}, s, { data: s.data.slice(start) }); })
+                })
+            };
+        }
         var from = Math.max(0, spec.labels.length - n);
-        var keepColours = !spec.window.coloursUpTo || n <= spec.window.coloursUpTo;
-        var shown = Object.assign({}, spec, { labels: spec.labels.slice(from) });
-        shown.series = spec.series.map(function (s) {
-            var copy = Object.assign({}, s, { data: s.data.slice(from) });
-            copy.pointColors = s.pointColors && keepColours ? s.pointColors.slice(from) : undefined;
-            return copy;
-        });
-        return shown;
+        return {
+            label: n + ' ' + w.unit,
+            spec: Object.assign({}, spec, {
+                labels: spec.labels.slice(from),
+                series: spec.series.map(function (s) {
+                    var copy = Object.assign({}, s, { data: s.data.slice(from) });
+                    copy.pointColors = s.pointColors ? s.pointColors.slice(from) : undefined;
+                    return copy;
+                })
+            })
+        };
     }
 
     function draw(canvas, spec) {
@@ -149,9 +165,9 @@
             var slider = block.querySelector('[data-kos-window]');
             var label = block.querySelector('[data-kos-window-label]');
             var show = function () {
-                var n = parseInt(slider.value, 10);
-                label.textContent = n + ' ' + spec.window.unit;
-                draw(canvas, lastPoints(spec, n));
+                var shown = windowed(spec, parseInt(slider.value, 10));
+                label.textContent = shown.label;
+                draw(canvas, shown.spec);
             };
             slider.addEventListener('input', show);
             show();
