@@ -16,6 +16,7 @@ use App\Http\Controllers\SlackInviteController;
 use App\Http\Controllers\SyntheticDataCheckController;
 use App\Http\Controllers\TeamsController;
 use App\Http\Controllers\UsersController;
+use App\Http\Controllers\WatchdogController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
@@ -91,6 +92,9 @@ Route::middleware(['auth', 'can:manage-reports'])->group(function () {
         Route::post('/reports/member-activity-report/export', [ReportsController::class, 'member_activity_export'])->name('reports.member-activity-export');
     });
 });
+
+// The watchdog: who looked at other members' information (Board; reading it is logged too)
+Route::get('/watchdog', [WatchdogController::class, 'index'])->middleware(['auth', 'can:watchdog-view-log'])->name('watchdog');
 
 // Gatekeeper sync and key authentication routes
 Route::post('/keys', [KeysController::class, 'index']);
