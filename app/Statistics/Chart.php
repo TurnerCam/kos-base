@@ -94,12 +94,26 @@ final class Chart
 
     /**
      * Shows only the last $default points, with a slider to show from $min to $max of them,
-     * $step at a time. Coloured points (a series' pointColors) are shown only while
-     * $coloursUpTo points or fewer are on the chart.
+     * $step at a time ($unit names what one point is, such as "days").
      */
-    public function window(int $min, int $max, int $step, int $default, string $unit, ?int $coloursUpTo = null): self
+    public function window(int $min, int $max, int $step, int $default, string $unit): self
     {
-        $this->spec['window'] = ['min' => $min, 'max' => $max, 'step' => $step, 'default' => $default, 'unit' => $unit, 'coloursUpTo' => $coloursUpTo];
+        $this->spec['window'] = ['min' => $min, 'max' => $max, 'step' => $step, 'default' => $default, 'unit' => $unit];
+
+        return $this;
+    }
+
+    /**
+     * For a chart with a window: when the slider goes above $above, show these points instead,
+     * each covering $size of the window's units (7 days: a week). A slider stop shows enough
+     * whole blocks to cover it, rounding up. Point colours are not shown in blocks.
+     *
+     * @param  list<string>  $labels
+     * @param  list<array{label: string, data: list<int|float|null>, fill?: bool}>  $series
+     */
+    public function inBlocksAbove(int $above, int $size, string $unit, array $labels, array $series): self
+    {
+        $this->spec['window']['blocks'] = ['above' => $above, 'size' => $size, 'unit' => $unit, 'labels' => array_values($labels), 'series' => $series];
 
         return $this;
     }
