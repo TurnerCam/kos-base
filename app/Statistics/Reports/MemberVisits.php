@@ -9,12 +9,16 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The dashboard's chart: different members coming in. It shows each of the last 30 days and can
- * be stretched to 360, 30 days at a time. Up to 90 days it has a point per day, with Tuesdays (the
- * open night) marked in green; beyond that, a point per complete Monday-to-Sunday week, each slider
- * stop rounded up to whole weeks (360 days shows 52 weeks).
+ * The dashboard's chart: member visits per day, where a visit is one member coming in on one day.
+ * It shows each of the last 30 days and can be stretched to 360, 30 days at a time. Up to 90 days
+ * it has a point per day, with Tuesdays (the open night) marked in green; beyond that, a point per
+ * complete Monday-to-Sunday week giving the average visits per day that week, each slider stop
+ * rounded up to whole weeks (360 days shows 52 weeks).
+ *
+ * Today's count is left off until at least TODAY_AT_LEAST members have come in, so the chart can't
+ * show who is in the lab right now. Past days show whatever they had.
  */
-final class DailyVisitors extends Report
+final class MemberVisits extends Report
 {
     public const MOST_DAYS = 360;
 
@@ -27,9 +31,12 @@ final class DailyVisitors extends Report
 
     public const TUESDAY_COLOR = '#1baf7a';
 
+    /** Today's count is shown only once at least this many members have come in. */
+    public const TODAY_AT_LEAST = 5;
+
     public function name(): string
     {
-        return 'Daily visitors';
+        return 'Member visits per day';
     }
 
     public function question(): string
@@ -47,14 +54,16 @@ final class DailyVisitors extends Report
         return 'Each member counts once a day, however many times or through however many doors they came in. '
             .'Every door counts (doors are found by type); refused swipes and tool use do not. Days are Toronto days. '
             .'Up to '.self::DAYS_UP_TO.' days, each point is a day and green dots are Tuesdays, the open night. '
-            .'Beyond that, each point is a complete Monday-to-Sunday week and counts each member once that week.';
+            .'Beyond that, each point is a complete Monday-to-Sunday week: its visits divided by 7, '
+            .'so a member who came every day of the week counts 7 times. '
+            .'Today is shown only once at least '.self::TODAY_AT_LEAST.' members have come in.';
     }
 
     /**
-     * Visiting members for each of the last DAYS_UP_TO days (today included), and for each of the
-     * last WEEKS complete weeks, oldest first.
+     * Visits for each of the last DAYS_UP_TO days (today only once it has TODAY_AT_LEAST), and the
+     * average visits per day in each of the last WEEKS complete weeks, oldest first.
      *
-     * @return array{days: array{labels: list<string>, values: list<int>, tuesdays: list<bool>}, weeks: array{labels: list<string>, values: list<int>}}
+     * @return array{days: array{labels: list<string>, values: list<int>, tuesdays: list<bool>}, weeks: array{labels: list<string>, values: list<float>}}
      */
     public function data(): array
     {
@@ -87,19 +96,23 @@ final class DailyVisitors extends Report
 
         $days = ['labels' => [], 'values' => [], 'tuesdays' => []];
         for ($day = $firstDay; $day <= $today; $day = $day->addDay()) {
+            $visits = count($visitors[$day->format('Y-m-d')]);
+            if ($day->equalTo($today) && $visits < self::TODAY_AT_LEAST) {
+                break;
+            }
             $days['labels'][] = $day->format('D M j');
-            $days['values'][] = count($visitors[$day->format('Y-m-d')]);
+            $days['values'][] = $visits;
             $days['tuesdays'][] = $day->isTuesday();
         }
 
         $weeks = ['labels' => [], 'values' => []];
         for ($monday = $firstMonday; $monday <= $lastMonday; $monday = $monday->addWeek()) {
-            $members = [];
+            $visits = 0;
             for ($i = 0; $i < 7; $i++) {
-                $members += $visitors[$monday->addDays($i)->format('Y-m-d')];
+                $visits += count($visitors[$monday->addDays($i)->format('Y-m-d')]);
             }
             $weeks['labels'][] = 'Week of '.$monday->format('M j, Y');
-            $weeks['values'][] = count($members);
+            $weeks['values'][] = round($visits / 7, 1);
         }
 
         return ['days' => $days, 'weeks' => $weeks];
@@ -110,13 +123,13 @@ final class DailyVisitors extends Report
         $data = $this->data();
 
         return [Chart::line($data['days']['labels'])
-            ->series('Visiting members', $data['days']['values'], [
+            ->series('Member visits', $data['days']['values'], [
                 'fill' => true,
                 'pointColors' => array_map(fn ($tuesday) => $tuesday ? self::TUESDAY_COLOR : null, $data['days']['tuesdays']),
             ])
             ->window(self::STEP_DAYS, self::MOST_DAYS, self::STEP_DAYS, self::STEP_DAYS, 'days')
             ->inBlocksAbove(self::DAYS_UP_TO, 7, 'full weeks', $data['weeks']['labels'], [
-                ['label' => 'Different members that week', 'data' => $data['weeks']['values'], 'fill' => true],
+                ['label' => 'Average visits per day', 'data' => $data['weeks']['values'], 'fill' => true],
             ])
             ->height(300)];
     }
