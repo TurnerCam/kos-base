@@ -254,6 +254,12 @@ return [
             'can' => 'manage-reports',
 
         ],
+        [
+            'text' => 'Watchdog',
+            'url' => '/watchdog',
+            'icon' => 'fas fa-eye fa-fw',
+            'can' => 'watchdog-view-log',
+        ],
         // Developer tools. The synthetic data tools are added below this outside production
         // only (AppServiceProvider), so production never lists them.
         ['header' => 'DEVELOPMENT', 'can' => 'dev-tools'],
