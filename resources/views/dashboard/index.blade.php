@@ -27,9 +27,7 @@
             </div>
           </div>
           <div class="card-body">
-            <div class="line-chart" id="lab-activity-chart" style="height:300px;max-height:300px;">
-                {!! $lab_activity_chart->container() !!}
-            </div>
+            <x-chart :chart="$lab_activity_chart" />
           </div>
         </div>
 
@@ -192,7 +190,6 @@
 
 @section('plugins.Chartjs', true)
 @section('js')
-  {!! $lab_activity_chart->script() !!}
   <script>
     $(document).ready(function(){
       $('[data-toggle="tooltip"]').tooltip({

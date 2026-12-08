@@ -1,29 +1,26 @@
 <?php
 
-namespace Tests\Unit\Charts;
+namespace Tests\Unit\Statistics;
 
-use App\Charts\LabActivityChart;
 use App\Models\Gatekeeper;
 use App\Models\User;
+use App\Statistics\Reports\DailyVisitors;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * The "Visiting Members" chart on the dashboard counts, for each day of the last month, how many
- * different members came in through any of the lab's doors.
+ * Daily visitors, the dashboard's "Lab Activity (last 30 days)" chart, counts for each day of the
+ * last month how many different members came in through any of the lab's doors.
  *
- * It used to count only gatekeeper 11, hardcoded in config/kwartzlabos.php as the one entrance.
- * The lab has four doors and any of them can be an entrance, and gatekeeper 11 is a different
- * gatekeeper (or none) on any other install, such as a development database. The chart now finds
- * the doors by their type. Added with the development seed work (November 2026).
+ * Any door is an entrance, found by type, never by id: gatekeeper ids differ between installs.
+ * (Moved here from the old LabActivityChart when the dashboard moved to Chart.js 4.)
  */
-final class LabActivityChartTest extends TestCase
+final class DailyVisitorsTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Records a swipe by a member at a gatekeeper on a given day.
     private function swipe(User $user, Gatekeeper $gatekeeper, Carbon $at): void
     {
         DB::table('authentications')->insert([
@@ -34,10 +31,10 @@ final class LabActivityChartTest extends TestCase
 
     /**
      * Two members come in yesterday: one through each of two doors, and the first comes in again
-     * through the second door. A third member only uses a tool. The chart shows 2 for yesterday.
+     * through the second door. A third member only uses a tool.
      *
-     * Why: visits through every door must count, each member once a day however many doors they
-     * use, and tool use must not count as a visit. None of this may depend on gatekeeper ids.
+     * Expects: 2 for yesterday and nothing on any other day: every door counts, each member once
+     * a day, and tool use is not a visit.
      */
     public function test_it_counts_each_member_once_a_day_at_any_door_but_not_at_tools(): void
     {
@@ -53,8 +50,7 @@ final class LabActivityChartTest extends TestCase
         $this->swipe($second, $sideDoor, $yesterday);
         $this->swipe($toolUser, $tool, $yesterday);
 
-        $chart = new LabActivityChart;
-        $values = $chart->datasets[0]->values;
+        $values = (new DailyVisitors)->data()['values'];
 
         $this->assertSame(2, $values[count($values) - 2], 'yesterday');
         $this->assertSame(2, array_sum($values), 'no other day has visits');
