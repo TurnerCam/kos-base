@@ -191,7 +191,7 @@ return [
         ['id' => 1, 'name' => 'Superusers', 'description' => 'Access to all KwartzlabOS functions',
             'permissions' => []],
         ['id' => 2, 'name' => 'BoD', 'description' => 'Board of Directors',
-            'permissions' => ['keys:manage', 'users:manage', 'gatekeepers:manage', 'teams:manage', 'reports:manage', 'reports:all', 'reports:users', 'roles:manage', 'forms:manage']],
+            'permissions' => ['keys:manage', 'users:manage', 'gatekeepers:manage', 'teams:manage', 'reports:manage', 'reports:all', 'reports:users', 'roles:manage', 'forms:manage', 'watchdog:view']],
         ['id' => 3, 'name' => 'Key fob assigners', 'description' => 'People who are allowed to assign key fobs to new members.',
             'permissions' => ['keys:manage']],
         ['id' => 4, 'name' => 'Bookkeeper', 'description' => null,
