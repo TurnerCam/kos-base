@@ -53,7 +53,7 @@ final class Chart
      * Adds a data series. Colours are picked in order (blue, orange, aqua...) unless given.
      *
      * @param  list<int|float|null>  $values
-     * @param  array{color?: string, line?: bool, faint?: bool, fill?: bool}  $style
+     * @param  array{color?: string, faint?: bool, fill?: bool, pointColors?: list<string|null>}  $style  pointColors: a colour for each point (null: the series colour)
      */
     public function series(string $label, array $values, array $style = []): self
     {
@@ -88,6 +88,18 @@ final class Chart
     {
         $this->spec['xTitle'] = $x;
         $this->spec['yTitle'] = $y;
+
+        return $this;
+    }
+
+    /**
+     * Shows only the last $default points, with a slider to show from $min to $max of them,
+     * $step at a time. Coloured points (a series' pointColors) are shown only while
+     * $coloursUpTo points or fewer are on the chart.
+     */
+    public function window(int $min, int $max, int $step, int $default, string $unit, ?int $coloursUpTo = null): self
+    {
+        $this->spec['window'] = ['min' => $min, 'max' => $max, 'step' => $step, 'default' => $default, 'unit' => $unit, 'coloursUpTo' => $coloursUpTo];
 
         return $this;
     }
