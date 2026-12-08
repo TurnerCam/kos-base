@@ -111,7 +111,8 @@ final class PermissionsTest extends TestCase
      * because the reports hold personal data (member status) or entry history (activity).
      *
      * Expects: reports/manage alone opens neither report; reports/users opens only the status
-     * report; reports/gatekeepers opens the activity report.
+     * report; reports/member-activity opens the activity report (which the watchdog logs), and
+     * reports/gatekeepers no longer does; reports/all opens both.
      */
     public function test_each_report_needs_its_own_permission_as_well_as_reports_access(): void
     {
@@ -124,7 +125,15 @@ final class PermissionsTest extends TestCase
         $this->assertDenied($this->actingAs($userReports)->get('/reports/member-activity-report'));
 
         $gatekeeperReports = $this->member([['reports', 'manage'], ['reports', 'gatekeepers']]);
-        $this->actingAs($gatekeeperReports)->get('/reports/member-activity-report')->assertOk();
+        $this->assertDenied($this->actingAs($gatekeeperReports)->get('/reports/member-activity-report'));
+
+        $activityReport = $this->member([['reports', 'manage'], ['reports', 'member-activity']]);
+        $this->actingAs($activityReport)->get('/reports/member-activity-report')->assertOk();
+        $this->assertDenied($this->actingAs($activityReport)->get('/reports/member-status-report'));
+
+        $allReports = $this->member([['reports', 'manage'], ['reports', 'all']]);
+        $this->actingAs($allReports)->get('/reports/member-status-report')->assertOk();
+        $this->actingAs($allReports)->get('/reports/member-activity-report')->assertOk();
     }
 
     /**
