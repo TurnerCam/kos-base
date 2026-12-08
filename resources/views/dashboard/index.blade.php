@@ -22,7 +22,7 @@
       {{-- Lab Activity Graph --}}
          <div class="card">
           <div class="card-header border-0">
-            <h3 class="card-title small">Lab Activity (last 30 days)</h3>
+            <h3 class="card-title small">Lab Activity</h3>
             <div class="card-tools">
             </div>
           </div>
