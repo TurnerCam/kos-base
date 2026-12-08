@@ -27,10 +27,10 @@ docker exec -w /app \
     -e DB_USERNAME=root -e DB_PASSWORD=build \
     "$APP" php database/seeders/data/build-base-seed.php
 
-# Only the tables that have rows (never migrations: `php artisan migrate` writes those).
+# Only the tables that have rows (never migrations or watchdog_chain: `php artisan migrate` writes those).
 TABLES=""
 for t in $(docker exec "$DB" mysql -uroot -pbuild -N -e "SELECT table_name FROM information_schema.tables
-        WHERE table_schema = 'kos_base_build' AND table_name <> 'migrations' ORDER BY table_name" 2>/dev/null); do
+        WHERE table_schema = 'kos_base_build' AND table_name NOT IN ('migrations', 'watchdog_chain') ORDER BY table_name" 2>/dev/null); do
     if [ "$(docker exec "$DB" mysql -uroot -pbuild -N -e "SELECT EXISTS(SELECT 1 FROM kos_base_build.\`$t\`)" 2>/dev/null)" = 1 ]; then
         TABLES="$TABLES $t"
     fi
