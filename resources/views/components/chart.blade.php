@@ -4,7 +4,8 @@
     @isset($chart['window'])
         @php($window = $chart['window'])
         <div class="d-flex align-items-center mb-2">
-            <label class="mb-0 mr-3 text-nowrap" for="{{ $id = 'kos-window-'.uniqid() }}">Last <span data-kos-window-label>{{ $window['default'] }} {{ $window['unit'] }}</span></label>
+            {{-- A fixed width, so the slider stays put under the mouse when the label's length changes. --}}
+            <label class="mb-0 mr-3 text-nowrap" style="width: 11rem; flex-shrink: 0;" for="{{ $id = 'kos-window-'.uniqid() }}">Last <span data-kos-window-label>{{ $window['default'] }} {{ $window['unit'] }}</span></label>
             <input type="range" class="custom-range" style="max-width: 320px;" id="{{ $id }}" data-kos-window
                 min="{{ $window['min'] }}" max="{{ $window['max'] }}" step="{{ $window['step'] }}" value="{{ $window['default'] }}">
         </div>
