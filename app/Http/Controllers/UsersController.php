@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\UserFlag;
 use App\Models\UserStatus;
 use App\Traits\UserStatusTrait;
+use App\Watchdog\Watchdog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,14 +20,28 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 
+/**
+ * The admin member pages (/users). Every look at another member's record here is recorded in the
+ * watchdog, with that member under "looked up": the list, a member's page, each change to it, and
+ * the name and email lookup. No reason is asked for (reasons are for reports). Looking at or
+ * changing your own record is not recorded.
+ */
 class UsersController extends Controller
 {
     use UserStatusTrait;
 
+    /** Records in the watchdog that the signed-in member looked at or changed another member's record. */
+    private function watch(Request $request, string $action, int $memberId, array $filters = []): void
+    {
+        if ($memberId !== $request->user()->id) {
+            Watchdog::record($request, $action, 'member', filters: $filters, targets: [$memberId]);
+        }
+    }
+
     /**
      * Display a listing of the resource.
      */
-    public function index($filter = 'active'): View
+    public function index(Request $request, $filter = 'active'): View
     {
         $user_status = config('kwartzlabos.user_status');
 
@@ -43,6 +58,8 @@ class UsersController extends Controller
 
         // Add All to status options (for filtering purposes)
         $user_status = ['all' => ['name' => 'All']] + $user_status;
+
+        Watchdog::record($request, 'users.list', 'members', filters: ['status' => $filter], rowCount: $users->count());
 
         return view('users.index', compact('users', 'filter', 'user_status'));
     }
@@ -83,9 +100,10 @@ class UsersController extends Controller
      *
      * @param  int  $id
      */
-    public function edit($id): View
+    public function edit(Request $request, $id): View
     {
         $user = User::findOrFail($id);
+        $this->watch($request, 'users.view', $user->id);
 
         // less messy to deal with an array than the direct config values
         $user_status = config('kwartzlabos.user_status');
@@ -101,28 +119,39 @@ class UsersController extends Controller
      */
     public function check_attributes(Request $request): JsonResponse
     {
-        if ($request->has('email')) {
-            $user = User::where('email', (string) $request->input('email'))->first();
+        $by_email = $request->has('email');
+        $user = $by_email
+            ? User::where('email', (string) $request->input('email'))->first()
+            : User::where(['first_name' => (string) $request->input('first_name'), 'last_name' => (string) $request->input('last_name')])->first();
 
-            if ($user == null) {
-                return response()->json(['in_use' => false]);
-            }
-            if (in_array($user->status, FormsController::RETURNING_APPLICANT_STATUSES, true)) {
-                return response()->json(['in_use' => true, 'can_reapply' => true, 'user_id' => $user->id]);
-            }
-
-            return response()->json(['in_use' => true, 'can_reapply' => false]);
+        // Recorded whether or not anyone matched. The membership application form says where it
+        // asks from (source), so the watchdog page can leave those routine checks out.
+        $filters = [
+            'by' => $by_email ? 'email' : 'name',
+            'source' => $request->input('source') === 'application-form' ? 'application-form' : 'other',
+        ];
+        if ($user === null || $user->id !== $request->user()->id) {
+            Watchdog::record($request, 'users.lookup', 'member', filters: $filters, targets: $user ? [$user->id] : [], rowCount: $user ? 1 : 0);
         }
 
-        $matches = User::where(['first_name' => (string) $request->input('first_name'), 'last_name' => (string) $request->input('last_name')])->exists();
+        if (! $by_email) {
+            return response()->json(['matches' => $user !== null]);
+        }
+        if ($user == null) {
+            return response()->json(['in_use' => false]);
+        }
+        if (in_array($user->status, FormsController::RETURNING_APPLICANT_STATUSES, true)) {
+            return response()->json(['in_use' => true, 'can_reapply' => true, 'user_id' => $user->id]);
+        }
 
-        return response()->json(['matches' => $matches]);
+        return response()->json(['in_use' => true, 'can_reapply' => false]);
     }
 
     // adds or modifies a user status update
     public function update_status(Request $request, $id): JsonResponse
     {
         $user = User::findOrFail($id);
+        $this->watch($request, 'users.status', $user->id, ['change' => $request->isMethod('delete') ? 'remove' : 'add']);
 
         if ($request->isMethod('post')) {
             if (! $request->has('status_type')) {
@@ -237,6 +266,7 @@ class UsersController extends Controller
     {
         if (Gate::allows('manage-users')) {
             $user = User::findOrFail($id);
+            $this->watch($request, 'users.edit', $user->id);
 
             $request->validate([
                 'first_name' => 'required',
@@ -286,10 +316,11 @@ class UsersController extends Controller
      *
      * @param  int  $id
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         if (Gate::allows('manage-users')) {
             $user = User::findOrFail($id);
+            $this->watch($request, 'users.delete', $user->id);
 
             request()->validate([
                 'confirm' => 'required',
@@ -322,10 +353,11 @@ class UsersController extends Controller
     }
 
     // toggles a user flag
-    public function toggle_flag($user_id, $flag): JsonResponse
+    public function toggle_flag(Request $request, $user_id, $flag): JsonResponse
     {
 
         $user = User::findOrFail($user_id);
+        $this->watch($request, 'users.flag', $user->id, ['flag' => (string) $flag]);
 
         // ensure specified flag exists
         if (! array_key_exists($flag, config('kwartzlabos.user_flags'))) {
@@ -345,9 +377,9 @@ class UsersController extends Controller
     }
 
     // delete single key
-    public function destroy_key($user_id, $key_id): RedirectResponse
+    public function destroy_key(Request $request, $user_id, $key_id): RedirectResponse
     {
-        User::findOrFail($user_id);
+        $this->watch($request, 'users.key-remove', User::findOrFail($user_id)->id);
         $key = Key::where(['id' => $key_id, 'user_id' => $user_id])->firstOrFail();
         $key->delete();
 
