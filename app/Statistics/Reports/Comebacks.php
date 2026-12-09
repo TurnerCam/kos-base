@@ -30,7 +30,7 @@ final class Comebacks extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('comebacks', $period);
+        $rows = $this->rows('comebacks');
 
         return [Chart::bar(self::labels($rows, 'outcome'))->series('Departures', self::numbers($rows, 'departures'))];
     }

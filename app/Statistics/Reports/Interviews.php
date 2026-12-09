@@ -2,6 +2,7 @@
 
 namespace App\Statistics\Reports;
 
+use App\Metrics\Metrics;
 use App\Statistics\Chart;
 use App\Statistics\Period;
 use App\Statistics\Report;
@@ -32,9 +33,10 @@ final class Interviews extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('interviews', $period, ['apps_from' => self::firstApplicationMonth($period)]);
+        $months = Metrics::series('interviews', CarbonImmutable::parse('2000-01-01'), $period->monthEnd()->addDay());
 
-        return [Chart::bar(self::labels($rows, 'month'))->series('Interviews', self::numbers($rows, 'interviews'))];
+        return [Chart::bar(array_map(fn ($m) => substr($m, 0, 7), array_keys($months)))
+            ->series('Interviews', array_map('intval', array_values($months)))];
     }
 
     /** The first month with an application (or the last complete month when there are none). */

@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Statistics;
 
+use App\Metrics\Builder;
 use App\Models\Gatekeeper;
 use App\Models\User;
 use App\Statistics\Period;
@@ -19,7 +20,8 @@ use Tests\TestCase;
  * never shown: the chart ends yesterday.
  *
  * Doors are found by type, never by id: gatekeeper ids differ between installs. Swipe times are
- * stored in UTC (the door hardware sends them so); a visit counts on its Toronto day.
+ * stored in UTC (the door hardware sends them so); a visit counts on its Toronto day. The chart reads
+ * the door_visits metric (App\Metrics), so each test works out the door metrics first.
  */
 final class MemberVisitsTest extends TestCase
 {
@@ -52,10 +54,18 @@ final class MemberVisitsTest extends TestCase
         ]);
     }
 
+    /** Works out the door metrics (the chart reads them), then the chart's data as of today. */
+    private function data(): array
+    {
+        (new Builder)->run(new Period, null, ['door']);
+
+        return (new MemberVisits)->data(new Period);
+    }
+
     /** @return array<string, int|float> visits by day (or week) label, those with none left out */
     private function visitors(string $points = 'days'): array
     {
-        $data = (new MemberVisits)->data()[$points];
+        $data = $this->data()[$points];
 
         return array_filter(array_combine($data['labels'], $data['values']));
     }
@@ -114,7 +124,7 @@ final class MemberVisitsTest extends TestCase
         $this->swipe($other, $this->sideDoor, '2026-11-12 23:00:00');
         $this->swipe($thisWeek, $this->sideDoor, '2026-11-17 23:00:00');
 
-        $weeks = (new MemberVisits)->data()['weeks'];
+        $weeks = $this->data()['weeks'];
 
         $this->assertSame(['Week of Nov 9, 2026' => 0.6], $this->visitors('weeks'));
         $this->assertCount(155, $weeks['labels']);
@@ -139,7 +149,7 @@ final class MemberVisitsTest extends TestCase
         }
         DB::table('authentications')->insert($rows);
 
-        $weeks = (new MemberVisits)->data()['weeks'];
+        $weeks = $this->data()['weeks'];
         $this->assertSame([0.98, 1.0], array_slice($weeks['trend'], -2));
         $this->assertCount(155, $weeks['trend']);
 
@@ -157,7 +167,7 @@ final class MemberVisitsTest extends TestCase
      */
     public function test_the_weekly_axis_names_each_month_once(): void
     {
-        $weeks = (new MemberVisits)->data()['weeks'];
+        $weeks = $this->data()['weeks'];
         $last = count($weeks['labels']) - 1;
 
         $this->assertSame(['Week of Nov 2, 2026', 'Nov', "Nov '26"], [$weeks['labels'][$last - 1], $weeks['axis'][$last - 1], $weeks['axisWithYear'][$last - 1]]);
@@ -179,7 +189,7 @@ final class MemberVisitsTest extends TestCase
             $this->swipe($member, $this->mainDoor, '2026-11-20 14:00:00');
         }
 
-        $this->assertSame('Thu Nov 19', end((new MemberVisits)->data()['days']['labels']));
+        $this->assertSame('Thu Nov 19', end($this->data()['days']['labels']));
         $this->assertSame(['Thu Nov 19' => 1], $this->visitors());
     }
 
@@ -190,6 +200,7 @@ final class MemberVisitsTest extends TestCase
      */
     public function test_the_chart_has_daily_points_to_90_days_and_weekly_points_beyond(): void
     {
+        (new Builder)->run(new Period, null, ['door']);
         $chart = (new MemberVisits)->charts(new Period)[0]->toArray();
 
         $this->assertCount(90, $chart['labels']);

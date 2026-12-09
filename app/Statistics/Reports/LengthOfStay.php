@@ -30,7 +30,7 @@ final class LengthOfStay extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('length-of-stay', $period);
+        $rows = $this->rows('length-of-stay');
 
         return [Chart::bar(self::labels($rows, 'year_joined'))->stacked()->axes('Year joined')
             ->series('Left within a year', self::numbers($rows, 'left_within_1_year'))

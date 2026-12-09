@@ -275,6 +275,12 @@ return [
             'icon' => 'fas fa-info-circle fa-fw',
             'can' => 'dev-tools',
         ],
+        [
+            'text' => 'Statistics tables',
+            'url' => '/dev/metrics',
+            'icon' => 'fas fa-table fa-fw',
+            'can' => 'dev-tools',
+        ],
 
     ],
 

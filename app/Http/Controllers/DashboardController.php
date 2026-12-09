@@ -36,8 +36,8 @@ class DashboardController extends Controller
         }));
         $events = $events->slice(0, 9);
 
-        // Member visits per day (30 to 360 days), also on the Statistics page.
-        $lab_activity_chart = (new MemberVisits)->charts(new Period)[0]->toArray();
+        // Member visits per day (30 days to 3 years), also on the Statistics page, from the metrics tables.
+        $lab_activity_chart = (new MemberVisits)->charts(Period::current())[0]->toArray();
 
         return view('dashboard.index', compact(
             'latest_members',
