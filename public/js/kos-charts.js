@@ -33,7 +33,7 @@
             if (spec.type === 'line') {
                 set.borderWidth = s.faint ? 1 : 2;
                 set.pointRadius = many ? 0 : 3;
-                set.tension = 0.2;
+                set.tension = s.onlyAbove ? 0.4 : 0.2;
                 set.fill = !!s.fill;
                 if (s.fill) {
                     set.backgroundColor = color + '22';
@@ -61,7 +61,12 @@
                     tooltip: spec.percent ? { callbacks: { label: function (c) { return c.dataset.label + ': ' + c.formattedValue + '%'; } } } : {}
                 },
                 scales: {
-                    x: { stacked: !!spec.stacked, grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true },
+                    // axisLabels: the axis's own labels, one per point ('' for none); the labels
+                    // themselves are then only used in tooltips.
+                    x: { stacked: !!spec.stacked, grid: { display: false },
+                        ticks: spec.axisLabels
+                            ? { maxRotation: 0, autoSkip: false, callback: function (value, i) { return spec.axisLabels[i]; } }
+                            : { maxRotation: 0, autoSkip: true },
                         title: { display: !!spec.xTitle, text: spec.xTitle || '' } },
                     y: { stacked: !!spec.stacked, beginAtZero: true, ticks: spec.percent ? { callback: withPercent } : {},
                         title: { display: !!spec.yTitle, text: spec.yTitle || '' } }
@@ -122,11 +127,15 @@
         if (blocks && n > blocks.above) {
             var count = Math.min(Math.ceil(n / blocks.size), blocks.labels.length);
             var start = blocks.labels.length - count;
+            var years = blocks.years;
             return {
-                label: count + ' ' + blocks.unit,
+                label: years && count > years.above ? (count / years.perYear).toFixed(2) + ' years' : count + ' ' + blocks.unit,
                 spec: Object.assign({}, spec, {
                     labels: blocks.labels.slice(start),
-                    series: blocks.series.map(function (s) { return Object.assign({}, s, { data: s.data.slice(start) }); })
+                    axisLabels: blocks.axisLabels ? thinned(blocks.axisLabels, start, count) : undefined,
+                    series: blocks.series
+                        .filter(function (s) { return !s.onlyAbove || count > s.onlyAbove; })
+                        .map(function (s) { return Object.assign({}, s, { data: s.data.slice(start) }); })
                 })
             };
         }
@@ -142,6 +151,20 @@
                 })
             })
         };
+    }
+
+    // The axis labels for count blocks from start, with the year past axisLabels.yearAbove blocks,
+    // keeping at most 12 so they never crowd (every second or third month on long charts).
+    function thinned(axisLabels, start, count) {
+        var labels = (count > axisLabels.yearAbove ? axisLabels.withYear : axisLabels.plain).slice(start, start + count);
+        var shown = labels.filter(function (l) { return l !== ''; }).length;
+        var every = Math.max(1, Math.ceil(shown / 12)), seen = 0;
+        return labels.map(function (l) {
+            if (l === '') {
+                return '';
+            }
+            return (seen++ % every === 0) ? l : '';
+        });
     }
 
     function draw(canvas, spec) {
@@ -164,12 +187,17 @@
             var block = canvas.closest('.kos-chart-block');
             var slider = block.querySelector('[data-kos-window]');
             var label = block.querySelector('[data-kos-window-label]');
+            // While the slider is dragged only its label follows; the chart is redrawn once it is
+            // let go ("change" fires on release, and on each arrow key press).
+            slider.addEventListener('input', function () {
+                label.textContent = windowed(spec, parseInt(slider.value, 10)).label;
+            });
             var show = function () {
                 var shown = windowed(spec, parseInt(slider.value, 10));
                 label.textContent = shown.label;
                 draw(canvas, shown.spec);
             };
-            slider.addEventListener('input', show);
+            slider.addEventListener('change', show);
             show();
         });
     }

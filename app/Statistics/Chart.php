@@ -108,12 +108,29 @@ final class Chart
      * each covering $size of the window's units (7 days: a week). A slider stop shows enough
      * whole blocks to cover it, rounding up. Point colours are not shown in blocks.
      *
+     * $labels name each block in tooltips. $axisLabels, if given, are the axis's own labels: a
+     * label (such as a month) on the first block it covers and '' on the rest, without and with the
+     * year; the year is used when more than $axisLabels['yearAbove'] blocks are shown. Fewer axis
+     * labels are drawn when there are too many to fit.
+     *
      * @param  list<string>  $labels
-     * @param  list<array{label: string, data: list<int|float|null>, fill?: bool}>  $series
+     * @param  list<array{label: string, data: list<int|float|null>, fill?: bool, onlyAbove?: int}>  $series  onlyAbove: drawn only when more blocks than this are shown
+     * @param  array{plain: list<string>, withYear: list<string>, yearAbove: int}|null  $axisLabels
      */
-    public function inBlocksAbove(int $above, int $size, string $unit, array $labels, array $series): self
+    public function inBlocksAbove(int $above, int $size, string $unit, array $labels, array $series, ?array $axisLabels = null): self
     {
-        $this->spec['window']['blocks'] = ['above' => $above, 'size' => $size, 'unit' => $unit, 'labels' => array_values($labels), 'series' => $series];
+        $this->spec['window']['blocks'] = ['above' => $above, 'size' => $size, 'unit' => $unit, 'labels' => array_values($labels), 'series' => $series, 'axisLabels' => $axisLabels];
+
+        return $this;
+    }
+
+    /**
+     * For a chart with blocks: above $above blocks, the slider's label counts years instead,
+     * $perYear blocks to a year, to two decimal places ("Last 1.44 years").
+     */
+    public function blocksInYearsAbove(int $above, int $perYear): self
+    {
+        $this->spec['window']['blocks']['years'] = ['above' => $above, 'perYear' => $perYear];
 
         return $this;
     }

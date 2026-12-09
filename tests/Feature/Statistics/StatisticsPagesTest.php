@@ -61,7 +61,7 @@ final class StatisticsPagesTest extends TestCase
     }
 
     /**
-     * The dashboard's 30-day chart is drawn by Chart.js 4, served by kOS itself.
+     * The dashboard's chart (Member visits per day) is drawn by Chart.js 4, served by kOS itself.
      *
      * Expects: the dashboard has a chart for Chart.js to draw, with its 30-to-360-day slider, and
      * loads Chart.js and the heat map plugin from kOS, not from another site.
