@@ -30,7 +30,7 @@ final class LastVisit extends Report
 
     public function charts(Period $period): array
     {
-        $rows = array_values(array_filter($this->rows('last-visit', $period), fn ($r) => $r['months_ago'] !== null));
+        $rows = array_values(array_filter($this->rows('last-visit'), fn ($r) => $r['months_ago'] !== null));
         $labels = self::labels($rows, 'month_of_last_visit');
         $labels[count($labels) - 1] .= ' or earlier';
 

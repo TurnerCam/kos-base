@@ -30,7 +30,7 @@ final class EarlyVisits extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('early-visits', $period);
+        $rows = $this->rows('early-visits');
 
         return [Chart::bar(self::labels($rows, 'visits_in_first_90_days'))->percent()->axes('Visits in the first 90 days', 'Still members after a year')
             ->series('Still members after a year', self::numbers($rows, 'pct_still_members'))];

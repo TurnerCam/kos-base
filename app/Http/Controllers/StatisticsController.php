@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Metrics\Metrics;
 use App\Statistics\Catalogue;
 use App\Statistics\Period;
 
@@ -20,12 +21,15 @@ class StatisticsController extends Controller
     {
         $found = Catalogue::find($report);
         abort_if($found === null, 404);
-        $period = new Period;
+        // Reports read the metrics tables only, as of the day they were last worked out.
+        $build = Metrics::lastBuild();
+        $period = Period::current();
 
         return view('statistics.show', [
             'report' => $found,
-            'charts' => array_map(fn ($chart) => $chart->toArray(), $found->charts($period)),
+            'charts' => $build && ! $found->isPlaceholder() ? array_map(fn ($chart) => $chart->toArray(), $found->charts($period)) : [],
             'period' => $period,
+            'build' => $build,
         ]);
     }
 }

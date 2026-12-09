@@ -2,8 +2,13 @@
 
 namespace Tests\Statistics;
 
+use App\Metrics\Builder;
+use App\Metrics\Metrics;
 use App\Models\Gatekeeper;
+use App\Models\Role;
+use App\Models\RolePermission;
 use App\Models\User;
+use App\Models\UserRole;
 use App\Statistics\Catalogue;
 use App\Statistics\Period;
 use App\Statistics\Reports\Distance;
@@ -15,7 +20,8 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Every Statistics report against a small, known history. The report queries are MySQL only
+ * Every Statistics report against a small, known history, read from the metrics tables after they
+ * are worked out (App\Metrics\Builder) as of the test's today. The report queries are MySQL only
  * (window functions, CONVERT_TZ with the America/Toronto zone), so this suite runs against a
  * throwaway MySQL database with time zone tables; see tests/Statistics/README.md.
  *
@@ -61,6 +67,12 @@ final class ReportsTest extends TestCase
         return $user;
     }
 
+    /** Works out every metric as of the test's today; the reports read only those. */
+    private function build(): void
+    {
+        (new Builder)->run($this->period);
+    }
+
     private function swipe(User $user, Gatekeeper $gatekeeper, string $at): void
     {
         DB::table('authentications')->insert([
@@ -81,6 +93,7 @@ final class ReportsTest extends TestCase
         $this->swipe($steady, $this->sideDoor, '2026-12-01 00:30:00');
         $this->swipe($steady, $this->door, '2026-12-03 02:30:00');
         $this->swipe($suspended, $this->door, '2026-11-10 22:00:00');
+        $this->build();
 
         return compact('steady', 'suspended');
     }
@@ -146,5 +159,26 @@ final class ReportsTest extends TestCase
 
         $this->assertSame('0 to 3 km', $chart['labels'][0]);
         $this->assertSame(2, $chart['series'][0]['data'][0]);
+    }
+
+    /**
+     * "Wipe and recompute" on the Statistics tables page, by a member with the developer tools
+     * permission.
+     *
+     * Expects: it works every metric out as of today and says how many rows it wrote; the
+     * build is recorded with who ran it.
+     */
+    public function test_a_developer_can_wipe_and_recompute_the_metrics(): void
+    {
+        $this->history();
+        $developer = User::factory()->create(['status' => 'active']);
+        $role = Role::query()->create(['name' => 'Developers', 'description' => '']);
+        RolePermission::query()->create(['role_id' => $role->id, 'object' => 'dev', 'operation' => 'tools']);
+        UserRole::query()->create(['user_id' => $developer->id, 'role_id' => $role->id]);
+
+        $this->actingAs($developer)->post('/dev/metrics')->assertRedirect(route('metrics'))->assertSessionHas('metrics_done');
+
+        $this->assertSame($developer->id, (int) Metrics::lastBuild()->user_id);
+        $this->assertGreaterThan(0, DB::table('metrics')->where('name', 'members')->count());
     }
 }

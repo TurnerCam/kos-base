@@ -30,12 +30,16 @@ final class BusyHoursByYear extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('busy-hours-by-year', $period);
+        $values = $period->values();
         $charts = [];
-        foreach ([1, 2, 3] as $year) {
-            $inYear = array_values(array_filter($rows, fn ($r) => (int) $r['year_number'] === $year));
-            $charts[] = Chart::heatmap(self::DAYS, self::hours(), self::weekGrid($inYear, 'pct_of_year'), 'Share of the year (%)')
-                ->title('Year starting '.$inYear[0]['year_starting']);
+        foreach (['year1_from', 'year2_from', 'year3_from'] as $start) {
+            $from = $values[$start];
+            $grid = self::doorHours($from, $from->addDays(364));
+            // Shares in hundredths of a percent, rounded half up (0.065 is 0.07).
+            $total = array_sum(array_map('array_sum', $grid));
+            $shares = array_map(fn ($day) => array_map(fn ($fobs) => $total > 0 ? round(10000 * $fobs / $total) / 100 : 0.0, $day), $grid);
+            $charts[] = Chart::heatmap(self::DAYS, self::hours(), $shares, 'Share of the year (%)')
+                ->title('Year starting '.$from->format('Y-m-d'));
         }
 
         return $charts;

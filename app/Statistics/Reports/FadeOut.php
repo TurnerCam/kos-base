@@ -30,7 +30,7 @@ final class FadeOut extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('fade-out', $period);
+        $rows = $this->rows('fade-out');
 
         return [Chart::bar(self::labels($rows, 'last_visit_before_leaving'))->axes('Time between last visit and leaving')
             ->series('Departures', self::numbers($rows, 'departures'))];

@@ -2,11 +2,14 @@
 
 namespace App\Statistics;
 
+use App\Metrics\Metrics;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
 /**
  * One statistics report: a question about the lab, answered with one or more charts. Reports
- * show totals and groups only, never a member's own records.
+ * show totals and groups only, never a member's own records. They read only the metrics tables
+ * (App\Metrics), never the tables about members.
  */
 abstract class Report
 {
@@ -37,14 +40,14 @@ abstract class Report
     }
 
     /**
-     * Runs one of the queries in app/Statistics/sql with the period's values.
+     * A snapshot's rows from the metrics tables (App\Metrics): what the report's query in
+     * app/Statistics/sql returned when the metrics were last worked out.
      *
-     * @param  array<string, mixed>  $extra
      * @return list<array<string, mixed>>
      */
-    protected function rows(string $query, Period $period, array $extra = []): array
+    protected function rows(string $snapshot): array
     {
-        return Sql::rows($query, $extra + $period->values());
+        return Metrics::snapshot($snapshot);
     }
 
     /**
@@ -94,16 +97,19 @@ abstract class Report
     }
 
     /**
-     * A day-of-week by hour grid from rows with day_number (1 = Monday) and hour_starting.
+     * A day-of-week by hour grid (Monday first) of the key fobs at the doors in each hour, added
+     * up from $from up to (not including) $to.
      *
-     * @param  list<array<string, mixed>>  $rows
      * @return list<list<float>>
      */
-    protected static function weekGrid(array $rows, string $column): array
+    protected static function doorHours(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $grid = array_fill(0, 7, array_fill(0, 24, 0.0));
-        foreach ($rows as $row) {
-            $grid[(int) $row['day_number'] - 1][(int) $row['hour_starting']] = (float) $row[$column];
+        $weekday = [];
+        foreach (Metrics::series('door_fobs_by_hour', $from, $to) as $hour => $fobs) {
+            $day = substr($hour, 0, 10);
+            $weekday[$day] ??= CarbonImmutable::parse($day)->dayOfWeekIso - 1;
+            $grid[$weekday[$day]][(int) substr($hour, 11, 2)] += $fobs;
         }
 
         return $grid;

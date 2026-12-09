@@ -31,7 +31,7 @@ final class InterviewOutcomes extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('interview-outcomes', $period, ['apps_quarter' => Interviews::firstApplicationMonth($period)->startOfQuarter()]);
+        $rows = $this->rows('interview-outcomes');
 
         return [Chart::bar(self::labels($rows, 'quarter'))->stacked()
             ->series('Joined', self::numbers($rows, 'admitted'))
