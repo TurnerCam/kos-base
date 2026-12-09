@@ -178,7 +178,7 @@ $(document).on('change', '#email', function(e) {
    $.ajax({
          type:"POST",
          url:"/users/check_attributes",
-         data:{ email: email },
+         data:{ email: email, source: 'application-form' },
          success: function (data, textStatus, oHTTP) {
             if (data.user_id>0) {
                $('.btn-yes','#modal-returning_user').data('recordId', data.user_id);
@@ -225,7 +225,7 @@ function check_user_name() {
    $.ajax({
          type:"POST",
          url:"/users/check_attributes",
-         data:{ first_name: first_name, last_name: last_name },
+         data:{ first_name: first_name, last_name: last_name, source: 'application-form' },
          success: function (data, textStatus, oHTTP) {
             if (data.user_id>0) {
                $('.btn-yes','#modal-matching_name').data('recordId', data.user_id);

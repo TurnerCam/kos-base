@@ -23,6 +23,17 @@
 
 <div class="card card-outline card-primary">
     <div class="card-body">
+        @if($formLookups > 0)
+            <p class="small text-muted">
+                @if($withForm)
+                    Showing the {{ $formLookups }} routine lookups by the membership application form too.
+                    <a href="{{ route('watchdog') }}">Leave them out</a>
+                @else
+                    {{ $formLookups }} routine lookups by the membership application form (checking a new applicant's email and name) are left out.
+                    <a href="{{ route('watchdog', ['application_form' => 1]) }}">Show them</a>
+                @endif
+            </p>
+        @endif
         <table class="table table-striped table-sm">
             <thead>
                 <tr><th>When</th><th>Who</th><th>What</th><th>Looked up</th><th>Records</th><th>Reason</th></tr>
