@@ -64,19 +64,18 @@ final class MemberPagesTest extends TestCase
     }
 
     /**
-     * Expects: the member list is recorded with the status shown and how many members it listed,
-     * and no one under "looked up" (nobody was picked out).
+     * Expects: opening the member list records nothing. It shows only what it takes to pick a
+     * member out; the watchdog starts when someone opens a member's page.
      */
-    public function test_the_member_list_is_recorded_with_how_many_it_showed(): void
+    public function test_the_member_list_is_not_recorded(): void
     {
         $admin = $this->admin();
         $this->member();
 
         $this->actingAs($admin)->get('/users/index/active')->assertOk();
+        $this->actingAs($admin)->get('/users/index/all')->assertOk();
 
-        $entry = WatchdogEntry::query()->sole();
-        $this->assertSame(['users.list', 'members', ['status' => 'active'], 2, []],
-            [$entry->action, $entry->subject, $entry->filterValues(), (int) $entry->row_count, $entry->targetIds()]);
+        $this->assertSame([], $this->entries());
     }
 
     /**
