@@ -13,10 +13,10 @@ use Tests\TestCase;
 
 /**
  * Member visits per day, the dashboard's chart: a visit is one member coming in through any of the
- * lab's doors on one day. It shows 30 days, and a slider stretches it to 360, 30 days at a time. Up
- * to 90 days each point is a day, with Tuesdays (the open night) in green; beyond that each point
- * is a complete Monday-to-Sunday week's average visits per day. Today is left off until at least
- * 5 members have come in.
+ * lab's doors on one day. It shows 30 days, and a slider stretches it to 1,080 (about 3 years), 30
+ * days at a time. Up to 90 days each point is a day, with Tuesdays (the open night) in green;
+ * beyond that each point is a complete Monday-to-Sunday week's average visits per day. Today is
+ * never shown: the chart ends yesterday.
  *
  * Doors are found by type, never by id: gatekeeper ids differ between installs. Swipe times are
  * stored in UTC (the door hardware sends them so); a visit counts on its Toronto day.
@@ -117,58 +117,96 @@ final class MemberVisitsTest extends TestCase
         $weeks = (new MemberVisits)->data()['weeks'];
 
         $this->assertSame(['Week of Nov 9, 2026' => 0.6], $this->visitors('weeks'));
-        $this->assertCount(52, $weeks['labels']);
+        $this->assertCount(155, $weeks['labels']);
         $this->assertSame('Week of Nov 9, 2026', end($weeks['labels']), 'the last complete week');
     }
 
     /**
-     * Today (Friday 20 November): four members come in, then a fifth. Yesterday only one member
-     * came in.
+     * One member comes in every day for the 52 weeks from Monday 17 November 2025 to Sunday
+     * 15 November 2026.
      *
-     * Expects: with four, today has no point at all (so nobody can tell who is in the lab now) but
-     * yesterday's 1 is shown; with the fifth, today shows 5.
+     * Expects: the 12-month average for the week of 9 November (the 52 weeks ending Sunday
+     * 15 November) is 1.00 visit a day; for the week of 2 November it is 357 of 364 days, 0.98.
+     * The line is drawn only past 52 weeks.
      */
-    public function test_today_is_shown_only_once_five_members_have_come_in(): void
+    public function test_past_a_year_a_second_line_gives_the_12_month_rolling_average(): void
     {
-        $members = User::factory()->count(6)->active()->create()->all();
-        $this->swipe($members[5], $this->mainDoor, '2026-11-19 15:00:00');
-        foreach (array_slice($members, 0, 4) as $member) {
-            $this->swipe($member, $this->mainDoor, '2026-11-20 14:00:00');
+        $member = User::factory()->active()->create();
+        $rows = [];
+        for ($day = Carbon::parse('2025-11-17 18:00:00', 'UTC'); $day->lte(Carbon::parse('2026-11-15 18:00:00', 'UTC')); $day->addDay()) {
+            $rows[] = ['user_id' => $member->id, 'gatekeeper_id' => $this->mainDoor->id, 'rfid' => 'fob', 'result' => 'allow',
+                'created_at' => $day->format('Y-m-d H:i:s'), 'updated_at' => $day->format('Y-m-d H:i:s')];
         }
+        DB::table('authentications')->insert($rows);
 
-        $days = (new MemberVisits)->data()['days'];
-        $this->assertSame('Thu Nov 19', end($days['labels']));
-        $this->assertSame(['Thu Nov 19' => 1], $this->visitors());
+        $weeks = (new MemberVisits)->data()['weeks'];
+        $this->assertSame([0.98, 1.0], array_slice($weeks['trend'], -2));
+        $this->assertCount(155, $weeks['trend']);
 
-        $this->swipe($members[4], $this->mainDoor, '2026-11-20 16:00:00');
-        $this->assertSame(['Thu Nov 19' => 1, 'Fri Nov 20' => 5], $this->visitors());
+        $line = (new MemberVisits)->charts(new Period)[0]->toArray()['window']['blocks']['series'][1];
+        $this->assertSame(['12-month average', 52], [$line['label'], $line['onlyAbove']]);
     }
 
     /**
-     * With nobody in yet today:
+     * The weekly axis names each month once, on its first week, as a three-letter month; past a
+     * year of weeks the chart uses the same labels with a two-digit year. Tooltips keep the full
+     * "Week of" date.
      *
-     * Expects: 89 days of daily points ending yesterday, with every Tuesday (and only Tuesdays) in
-     * green; a slider from 30 to 360 days in steps of 30, starting at 30; and 52 weekly points for
+     * Expects: the week of 2 November (the first in November) is "Nov" / "Nov '26"; the week of
+     * 9 November has no axis label.
+     */
+    public function test_the_weekly_axis_names_each_month_once(): void
+    {
+        $weeks = (new MemberVisits)->data()['weeks'];
+        $last = count($weeks['labels']) - 1;
+
+        $this->assertSame(['Week of Nov 2, 2026', 'Nov', "Nov '26"], [$weeks['labels'][$last - 1], $weeks['axis'][$last - 1], $weeks['axisWithYear'][$last - 1]]);
+        $this->assertSame(['', ''], [$weeks['axis'][$last], $weeks['axisWithYear'][$last]]);
+        $this->assertCount(37, array_filter($weeks['axis']), 'one label per month, November 2023 to November 2026');
+    }
+
+    /**
+     * Today (Friday 20 November) six members come in; yesterday only one did.
+     *
+     * Expects: the chart ends yesterday, showing its 1; today has no point at all, however many
+     * members are in, so the chart can't show who is in the lab right now.
+     */
+    public function test_today_is_never_shown(): void
+    {
+        $members = User::factory()->count(7)->active()->create()->all();
+        $this->swipe($members[6], $this->mainDoor, '2026-11-19 15:00:00');
+        foreach (array_slice($members, 0, 6) as $member) {
+            $this->swipe($member, $this->mainDoor, '2026-11-20 14:00:00');
+        }
+
+        $this->assertSame('Thu Nov 19', end((new MemberVisits)->data()['days']['labels']));
+        $this->assertSame(['Thu Nov 19' => 1], $this->visitors());
+    }
+
+    /**
+     * Expects: 90 days of daily points ending yesterday, with every Tuesday (and only Tuesdays) in
+     * green; a slider from 30 to 1,080 days in steps of 30, starting at 30; and 155 weekly points for
      * stops above 90 days, each 7 days.
      */
     public function test_the_chart_has_daily_points_to_90_days_and_weekly_points_beyond(): void
     {
         $chart = (new MemberVisits)->charts(new Period)[0]->toArray();
 
-        $this->assertCount(89, $chart['labels']);
+        $this->assertCount(90, $chart['labels']);
         $this->assertSame('Thu Nov 19', end($chart['labels']));
         $colours = $chart['series'][0]['pointColors'];
         $marked = array_keys(array_filter($colours));
-        $this->assertCount(13, $marked, 'every Tuesday from Sunday 23 August to yesterday');
+        $this->assertCount(13, $marked, 'every Tuesday from Saturday 22 August to yesterday');
         foreach ($marked as $i) {
             $this->assertStringStartsWith('Tue ', $chart['labels'][$i]);
             $this->assertSame(MemberVisits::TUESDAY_COLOR, $colours[$i]);
         }
 
         $window = $chart['window'];
-        $this->assertSame([30, 360, 30, 30, 'days'], [$window['min'], $window['max'], $window['step'], $window['default'], $window['unit']]);
+        $this->assertSame([30, 1080, 30, 30, 'days'], [$window['min'], $window['max'], $window['step'], $window['default'], $window['unit']]);
         $this->assertSame([90, 7, 'full weeks'], [$window['blocks']['above'], $window['blocks']['size'], $window['blocks']['unit']]);
-        $this->assertCount(52, $window['blocks']['labels']);
-        $this->assertCount(52, $window['blocks']['series'][0]['data']);
+        $this->assertCount(155, $window['blocks']['labels']);
+        $this->assertCount(155, $window['blocks']['series'][0]['data']);
+        $this->assertSame(['above' => 52, 'perYear' => 52], $window['blocks']['years'], 'past 52 weeks the slider counts years');
     }
 }
