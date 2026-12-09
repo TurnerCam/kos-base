@@ -170,7 +170,7 @@ $(document).on('change', '#email', function(e) {
    $.ajax({
          type:"POST",
          url:"/users/check_attributes",
-         data:{ email: email },
+         data:{ email: email, source: 'application-form' },
          success: function (data, textStatus, oHTTP) {
             if (data.in_use) {
                if (data.can_reapply) {
@@ -216,7 +216,7 @@ function check_user_name() {
    $.ajax({
          type:"POST",
          url:"/users/check_attributes",
-         data:{ first_name: first_name, last_name: last_name },
+         data:{ first_name: first_name, last_name: last_name, source: 'application-form' },
          success: function (data, textStatus, oHTTP) {
             if (data.matches) {
                $('#modal-matching_name').modal('show');
