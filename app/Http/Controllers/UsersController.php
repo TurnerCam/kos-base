@@ -22,9 +22,10 @@ use Illuminate\View\View;
 
 /**
  * The admin member pages (/users). Every look at another member's record here is recorded in the
- * watchdog, with that member under "looked up": the list, a member's page, each change to it, and
- * the name and email lookup. No reason is asked for (reasons are for reports). Looking at or
- * changing your own record is not recorded.
+ * watchdog, with that member under "looked up": a member's page, each change to it, and the name
+ * and email lookup. No reason is asked for (reasons are for reports). Looking at or changing your
+ * own record is not recorded, and neither is the member list: it shows nothing sensitive, only
+ * what it takes to pick someone out.
  */
 class UsersController extends Controller
 {
@@ -41,7 +42,7 @@ class UsersController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(Request $request, $filter = 'active'): View
+    public function index($filter = 'active'): View
     {
         $user_status = config('kwartzlabos.user_status');
 
@@ -58,8 +59,6 @@ class UsersController extends Controller
 
         // Add All to status options (for filtering purposes)
         $user_status = ['all' => ['name' => 'All']] + $user_status;
-
-        Watchdog::record($request, 'users.list', 'members', filters: ['status' => $filter], rowCount: $users->count());
 
         return view('users.index', compact('users', 'filter', 'user_status'));
     }
