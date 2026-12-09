@@ -14,6 +14,15 @@
         <h5>Coming later</h5>
         <p>{{ $report->about() }}</p>
     </div>
+@elseif(! $build)
+    <div class="callout callout-warning">
+        <h5>Not worked out yet</h5>
+        <p>The figures for the Statistics pages have not been worked out on this server yet.
+        @can('dev-tools')
+            Use <a href="{{ route('metrics') }}">Statistics tables</a> to work them out.
+        @endcan
+        </p>
+    </div>
 @else
     @foreach($charts as $chart)
         <div class="card">
@@ -25,6 +34,7 @@
 
     <p>{{ $report->about() }}</p>
     <p class="text-muted small">
+        Statistics presented are current to {{ \Carbon\CarbonImmutable::parse($build->as_of)->subDay()->format('j F Y') }}.
         All dates are in Toronto time. Monthly figures run to the end of {{ $period->monthEnd()->format('F Y') }};
         weekly figures to the week ending {{ $period->weekEnd()->format('j F Y') }}.
         @if($report->credits())

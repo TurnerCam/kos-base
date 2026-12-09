@@ -35,7 +35,7 @@ final class Distance extends Report
 
     public function charts(Period $period): array
     {
-        $rows = array_values(array_filter($this->rows('distance', $period), fn ($r) => $r['ring'] !== null));
+        $rows = array_values(array_filter($this->rows('distance'), fn ($r) => $r['ring'] !== null));
 
         return [Chart::bar(self::labels($rows, 'distance_from_lab'))->axes('Straight-line distance from the lab')
             ->series('Members', self::numbers($rows, 'members'))];

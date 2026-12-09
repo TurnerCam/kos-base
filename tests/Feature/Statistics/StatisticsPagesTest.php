@@ -2,7 +2,11 @@
 
 namespace Tests\Feature\Statistics;
 
+use App\Metrics\Register;
+use App\Models\Role;
+use App\Models\RolePermission;
 use App\Models\User;
+use App\Models\UserRole;
 use App\Models\UserStatus;
 use App\Statistics\Catalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,8 +17,8 @@ use Tests\TestCase;
  * Statistics: reports about the lab as a whole, listed under Statistics in the menu, for every
  * member with no special role. (Which members may see which reports is to be decided later.)
  *
- * The reports' queries are MySQL only; they are tested in the Statistics suite (tests/Statistics).
- * These tests cover the pages that run no query.
+ * The reports read the metrics tables (App\Metrics), worked out by MySQL queries that are tested in
+ * the Statistics suite (tests/Statistics). These tests cover the pages that need no figures.
  */
 final class StatisticsPagesTest extends TestCase
 {
@@ -26,6 +30,17 @@ final class StatisticsPagesTest extends TestCase
         UserStatus::query()->create(['user_id' => $member->id, 'status' => UserStatus::STATUS_ACTIVE, 'updated_by' => 0]);
 
         return $member;
+    }
+
+    // A member whose role holds only the developer tools permission.
+    private function developer(): User
+    {
+        $user = $this->member();
+        $role = Role::query()->create(['name' => 'Developers', 'description' => '']);
+        RolePermission::query()->create(['role_id' => $role->id, 'object' => 'dev', 'operation' => 'tools']);
+        UserRole::query()->create(['user_id' => $user->id, 'role_id' => $role->id]);
+
+        return $user;
     }
 
     /**
@@ -52,6 +67,60 @@ final class StatisticsPagesTest extends TestCase
             $this->actingAs($member)->get("/statistics/{$report->slug()}")->assertOk()
                 ->assertSee('Coming later')->assertSee($report->about())->assertDontSee('data-kos-chart', false);
         }
+    }
+
+    /**
+     * Before the metrics tables have ever been worked out, a report has nothing to read.
+     *
+     * Expects: the page says so and draws no chart; only a member with the developer tools
+     * permission is pointed to the page that works them out.
+     */
+    public function test_a_report_says_when_the_figures_are_not_worked_out_yet(): void
+    {
+        $report = Catalogue::find('tenure');
+
+        $this->actingAs($this->member())->get("/statistics/{$report->slug()}")->assertOk()
+            ->assertSee('Not worked out yet')->assertDontSee('data-kos-chart', false)->assertDontSee(route('metrics'), false);
+        $this->actingAs($this->developer())->get("/statistics/{$report->slug()}")->assertOk()
+            ->assertSee(route('metrics'), false);
+    }
+
+    /**
+     * Expects: the Statistics tables page (wipe and recompute) is for the developer tools
+     * permission only: other members get "forbidden" and can't run it; a developer sees every
+     * metric in the register and the button.
+     */
+    public function test_only_developers_can_see_and_rebuild_the_statistics_tables(): void
+    {
+        $member = $this->member();
+        $this->actingAs($member)->get('/dev/metrics')->assertForbidden();
+        $this->actingAs($member)->post('/dev/metrics')->assertForbidden();
+        $this->assertSame(0, DB::table('metric_builds')->count());
+
+        $page = $this->actingAs($this->developer())->get('/dev/metrics')->assertOk()->assertSee('Wipe and recompute');
+        foreach ([...array_keys(Register::SERIES), ...Register::SNAPSHOTS] as $name) {
+            $page->assertSee($name);
+        }
+    }
+
+    /**
+     * The query each snapshot or series is worked out from can be read on its own page.
+     *
+     * Expects: a developer sees the raw SQL, as in the file, linked from the Statistics tables
+     * page; other members get "forbidden"; a name that is not a query in the register is "not
+     * found", so no other file can be shown.
+     */
+    public function test_developers_can_read_the_raw_sql_behind_each_metric(): void
+    {
+        $developer = $this->developer();
+
+        $this->actingAs($developer)->get('/dev/metrics')->assertSee(route('metrics.sql', 'tenure'), false)
+            ->assertSee(route('metrics.sql', 'membership'), false);
+        $this->actingAs($developer)->get('/dev/metrics/sql/tenure')->assertOk()
+            ->assertSee(file_get_contents(app_path('Statistics/sql/tenure.sql')));
+        $this->actingAs($this->member())->get('/dev/metrics/sql/tenure')->assertForbidden();
+        $this->actingAs($developer)->get('/dev/metrics/sql/weekly-visits')->assertNotFound();
+        $this->actingAs($developer)->get('/dev/metrics/sql/no-such-query')->assertNotFound();
     }
 
     /** Expects: an address that is not a report is "not found". */

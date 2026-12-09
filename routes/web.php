@@ -10,6 +10,7 @@ use App\Http\Controllers\ImageController;
 use App\Http\Controllers\KeysController;
 use App\Http\Controllers\KioskController;
 use App\Http\Controllers\MembersController;
+use App\Http\Controllers\MetricsController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SlackInviteController;
@@ -152,6 +153,14 @@ Route::get('/slack/invite', SlackInviteController::class)->name('slack.invite');
 
 // Server environment details: developer tools permission ([dev] tools) or superusers
 Route::get('/devinfo', DevInfoController::class)->middleware('auth');
+
+// The metrics tables behind the Statistics pages: what is in them, and wipe and recompute them
+// (developer tools permission; every environment: they hold aggregates only)
+Route::middleware('auth')->group(function () {
+    Route::get('/dev/metrics', [MetricsController::class, 'index'])->name('metrics');
+    Route::post('/dev/metrics', [MetricsController::class, 'rebuild'])->name('metrics.rebuild');
+    Route::get('/dev/metrics/sql/{query}', [MetricsController::class, 'sql'])->where('query', '[a-z0-9-]+')->name('metrics.sql');
+});
 
 // Look for synthetic development data in this database now (the Check now button on /devinfo; in
 // every environment, production included: read-only, counts only)

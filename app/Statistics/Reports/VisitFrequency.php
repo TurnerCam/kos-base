@@ -30,7 +30,7 @@ final class VisitFrequency extends Report
 
     public function charts(Period $period): array
     {
-        $rows = array_slice($this->rows('visit-frequency', $period), 0, 5);
+        $rows = array_slice($this->rows('visit-frequency'), 0, 5);
         $members = max(1, array_sum(self::numbers($rows, 'members')));
 
         return [Chart::bar(self::labels($rows, 'how_often'))->percent()

@@ -35,7 +35,7 @@ final class DistanceAndStaying extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('distance-and-staying', $period);
+        $rows = $this->rows('distance-and-staying');
         $labels = self::labels($rows, 'distance_from_lab');
 
         return [

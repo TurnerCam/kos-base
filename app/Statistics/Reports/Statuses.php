@@ -31,7 +31,7 @@ final class Statuses extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('statuses', $period);
+        $rows = $this->rows('statuses');
 
         return [Chart::bar(self::labels($rows, 'status'))->series('People', self::numbers($rows, 'people'))];
     }

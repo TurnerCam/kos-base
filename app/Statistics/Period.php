@@ -2,6 +2,7 @@
 
 namespace App\Statistics;
 
+use App\Metrics\Metrics;
 use Carbon\CarbonImmutable;
 
 /**
@@ -15,6 +16,17 @@ final class Period
     public function __construct(?CarbonImmutable $now = null)
     {
         $this->today = ($now ?? CarbonImmutable::now())->setTimezone(config('statistics.timezone'))->startOfDay();
+    }
+
+    /**
+     * The period the reports show: as of the day the metrics were last worked out (their figures
+     * stop there), or today when they never have been.
+     */
+    public static function current(): self
+    {
+        $build = Metrics::lastBuild();
+
+        return new self($build ? CarbonImmutable::parse($build->as_of.' 12:00:00', config('statistics.timezone')) : null);
     }
 
     /** The last day of the last complete month. */

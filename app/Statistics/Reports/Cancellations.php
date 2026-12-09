@@ -30,7 +30,7 @@ final class Cancellations extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('cancellations', $period);
+        $rows = $this->rows('cancellations');
 
         return [Chart::bar(self::labels($rows, 'year'))->stacked()
             ->series('No recent hiatus', self::numbers($rows, 'just_cancelled'))

@@ -30,7 +30,7 @@ final class Tenure extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('tenure', $period);
+        $rows = $this->rows('tenure');
 
         return [Chart::bar(self::labels($rows, 'length_of_membership'))->axes('Completed years since first joining')
             ->series('Members', self::numbers($rows, 'members'))];

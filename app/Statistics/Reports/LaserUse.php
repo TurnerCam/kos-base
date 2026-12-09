@@ -2,11 +2,11 @@
 
 namespace App\Statistics\Reports;
 
+use App\Metrics\Metrics;
 use App\Statistics\Chart;
 use App\Statistics\Period;
 use App\Statistics\Report;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 
 final class LaserUse extends Report
 {
@@ -32,13 +32,10 @@ final class LaserUse extends Report
 
     public function charts(Period $period): array
     {
-        $laser = (int) DB::table('gatekeepers')->where('name', 'Laser Cutter')->value('id');
-        $first = DB::table('authentications')->where('gatekeeper_id', $laser)->where('result', 'allow')->min('created_at');
-        $from = $first ? CarbonImmutable::parse($first)->startOfWeek(CarbonImmutable::MONDAY) : $period->weekStart();
-        $rows = $this->rows('laser-use', $period, ['laser' => $laser, 'laser_from' => $from]);
-        $sessions = self::numbers($rows, 'sessions');
+        $weeks = Metrics::series('laser_sessions', CarbonImmutable::parse('2000-01-01'), $period->weekEnd()->addDay());
+        $sessions = array_map('intval', array_values($weeks));
 
-        return [Chart::line(self::labels($rows, 'week_start'))
+        return [Chart::line(array_keys($weeks))
             ->series('Each week', $sessions, ['faint' => true])
             ->series('13-week average', self::movingAverage($sessions))];
     }
