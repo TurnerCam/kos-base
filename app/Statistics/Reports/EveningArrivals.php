@@ -2,9 +2,11 @@
 
 namespace App\Statistics\Reports;
 
+use App\Metrics\Metrics;
 use App\Statistics\Chart;
 use App\Statistics\Period;
 use App\Statistics\Report;
+use Carbon\CarbonImmutable;
 
 final class EveningArrivals extends Report
 {
@@ -30,11 +32,25 @@ final class EveningArrivals extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('evening-arrivals', $period);
+        $values = $period->values();
+        $from = CarbonImmutable::create($values['first_year'], 1, 1, 0, 0, 0, config('statistics.timezone'));
+        $fobs = Metrics::series('door_fobs', $from, $values['next_month']);
+        $evening = Metrics::series('door_evening_fobs', $from, $values['next_month']);
+
+        // For each year and weekday: the evening key fobs, and the days with any door use.
+        $years = [];
+        foreach ($fobs as $day => $count) {
+            if ($count > 0 && (int) substr($day, 5, 2) <= $values['month_number']) {
+                $weekday = CarbonImmutable::parse($day)->dayOfWeekIso;
+                $years[substr($day, 0, 4)][$weekday][] = $evening[$day] ?? 0;
+            }
+        }
+        ksort($years);
+
         $chart = Chart::bar(self::DAYS)->axes(null, 'Arrivals per week');
-        foreach (array_values(array_unique(array_column($rows, 'year'))) as $year) {
-            $byDay = array_column(array_filter($rows, fn ($r) => $r['year'] == $year), 'evening_arrivals_per_week', 'day_number');
-            $chart->series((string) $year, array_map(fn ($d) => (float) ($byDay[$d] ?? 0), range(1, 7)));
+        foreach ($years as $year => $byDay) {
+            $chart->series((string) $year, array_map(
+                fn ($d) => isset($byDay[$d]) ? round(array_sum($byDay[$d]) / count($byDay[$d]), 1) : 0.0, range(1, 7)));
         }
 
         return [$chart];

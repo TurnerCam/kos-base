@@ -2,11 +2,11 @@
 
 namespace App\Statistics\Reports;
 
+use App\Metrics\Metrics;
 use App\Statistics\Chart;
 use App\Statistics\Period;
 use App\Statistics\Report;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 
 final class WeeklyVisits extends Report
 {
@@ -32,13 +32,17 @@ final class WeeklyVisits extends Report
 
     public function charts(Period $period): array
     {
-        $first = DB::table('authentications')->where('result', 'allow')
-            ->whereIn('gatekeeper_id', DB::table('gatekeepers')->select('id')->where('type', 'doorway'))->min('created_at');
-        $from = $first ? CarbonImmutable::parse($first)->startOfWeek(CarbonImmutable::MONDAY) : $period->weekStart();
-        $rows = $this->rows('weekly-visits', $period, ['visits_from' => $from]);
-        $visits = self::numbers($rows, 'visits');
+        $first = Metrics::first('door_fobs');
+        $from = $first ? $first->startOfWeek(CarbonImmutable::MONDAY) : $period->weekStart();
+        $days = Metrics::series('door_fobs', $from, $period->weekEnd()->addDay());
 
-        return [Chart::line(self::labels($rows, 'week_start'))
+        $labels = $visits = [];
+        for ($monday = $from; $monday <= $period->weekStart(); $monday = $monday->addWeek()) {
+            $labels[] = $monday->format('Y-m-d');
+            $visits[] = (int) array_sum(array_map(fn ($d) => $days[$monday->addDays($d)->format('Y-m-d')] ?? 0, range(0, 6)));
+        }
+
+        return [Chart::line($labels)
             ->series('Each week', $visits, ['faint' => true])
             ->series('13-week average', self::movingAverage($visits))];
     }

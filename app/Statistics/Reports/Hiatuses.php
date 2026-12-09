@@ -30,7 +30,7 @@ final class Hiatuses extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('hiatuses', $period);
+        $rows = $this->rows('hiatuses');
 
         return [Chart::bar(self::labels($rows, 'year'))->stacked()
             ->series('Returned', self::numbers($rows, 'returned'))

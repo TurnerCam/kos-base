@@ -33,7 +33,7 @@ final class Retention extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('retention', $period, ['apps_quarter' => Interviews::firstApplicationMonth($period)->startOfQuarter()]);
+        $rows = $this->rows('retention');
         $years = array_values(array_unique(array_map(fn ($r) => substr($r['quarter'], 0, 4), $rows)));
 
         $chart = Chart::line($years)->percent()->axes('Year of interview', 'Still members');

@@ -2,11 +2,11 @@
 
 namespace App\Statistics\Reports;
 
+use App\Metrics\Metrics;
 use App\Statistics\Chart;
 use App\Statistics\Period;
 use App\Statistics\Report;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The dashboard's chart: member visits per day, where a visit is one member coming in on one day.
@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
  * windows exactly once, so the seasons cancel out and what is left is the lab growing or shrinking.
  *
  * Today is never shown: the chart ends yesterday, so it can't show who is in the lab right now.
+ * The visits come from the metrics tables (door_visits), as of the day they were last worked out.
  */
 final class MemberVisits extends Report
 {
@@ -71,46 +72,27 @@ final class MemberVisits extends Report
      *
      * @return array{days: array{labels: list<string>, values: list<int>, tuesdays: list<bool>}, weeks: array{labels: list<string>, values: list<float>, trend: list<float>, axis: list<string>, axisWithYear: list<string>}}
      */
-    public function data(): array
+    public function data(Period $period): array
     {
-        $timezone = config('statistics.timezone');
-        $today = CarbonImmutable::now($timezone)->startOfDay();
+        $today = $period->today;
         $yesterday = $today->subDay();
         $firstDay = $yesterday->subDays(self::DAYS_UP_TO - 1);
         $lastMonday = $today->startOfWeek(CarbonImmutable::MONDAY)->subWeek();
         $firstMonday = $lastMonday->subWeeks(self::WEEKS - 1);
 
-        // Each day's visiting members, from the earlier of the two starts, keyed by member id.
-        $visitors = [];
-        // ...and a year further back, for the first week's 12-month average.
+        // Each day's visits, from the earlier of the two starts and a year further back, for the
+        // first week's 12-month average (door_visits in the metrics tables).
         $from = $firstDay->min($firstMonday->subWeeks(self::TREND_WEEKS - 1));
+        $stored = Metrics::series('door_visits', $from, $today);
+        $visitors = [];
         for ($day = $from; $day <= $yesterday; $day = $day->addDay()) {
-            $visitors[$day->format('Y-m-d')] = [];
-        }
-
-        // kOS stores swipe times in UTC; each is counted on its Toronto day. Toronto is always a
-        // whole number of hours from UTC, so the day is worked out once per UTC hour, not per swipe.
-        $dayOfHour = [];
-        $swipes = DB::table('authentications')
-            ->select('user_id', 'created_at')
-            ->where('created_at', '>=', $from->setTimezone('UTC')->format('Y-m-d H:i:s'))
-            ->where('created_at', '<', $today->setTimezone('UTC')->format('Y-m-d H:i:s'))
-            ->where('result', 'allow')
-            ->where('user_id', '>', 0)
-            ->whereIn('gatekeeper_id', DB::table('gatekeepers')->select('id')->where('type', 'doorway'))
-            ->cursor();
-        foreach ($swipes as $swipe) {
-            $hour = substr((string) $swipe->created_at, 0, 13);
-            $day = $dayOfHour[$hour] ??= CarbonImmutable::parse($hour.':00:00', 'UTC')->setTimezone($timezone)->format('Y-m-d');
-            if (isset($visitors[$day])) {
-                $visitors[$day][$swipe->user_id] = true;
-            }
+            $visitors[$day->format('Y-m-d')] = (int) ($stored[$day->format('Y-m-d')] ?? 0);
         }
 
         $days = ['labels' => [], 'values' => [], 'tuesdays' => []];
         for ($day = $firstDay; $day <= $yesterday; $day = $day->addDay()) {
             $days['labels'][] = $day->format('D M j');
-            $days['values'][] = count($visitors[$day->format('Y-m-d')]);
+            $days['values'][] = $visitors[$day->format('Y-m-d')];
             $days['tuesdays'][] = $day->isTuesday();
         }
 
@@ -118,9 +100,9 @@ final class MemberVisits extends Report
         // visits from day a to day b = $total[b + 1] - $total[a].
         $total = [0];
         $index = [];
-        foreach ($visitors as $day => $members) {
+        foreach ($visitors as $day => $visits) {
             $index[$day] = count($total) - 1;
-            $total[] = end($total) + count($members);
+            $total[] = end($total) + $visits;
         }
         $visits = fn (CarbonImmutable $last, int $days) => $total[$index[$last->format('Y-m-d')] + 1] - $total[$index[$last->subDays($days - 1)->format('Y-m-d')]];
 
@@ -141,7 +123,7 @@ final class MemberVisits extends Report
 
     public function charts(Period $period): array
     {
-        $data = $this->data();
+        $data = $this->data($period);
 
         return [Chart::line($data['days']['labels'])
             ->series('Member visits', $data['days']['values'], [

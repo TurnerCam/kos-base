@@ -30,8 +30,10 @@ final class BusyHours extends Report
 
     public function charts(Period $period): array
     {
-        $rows = $this->rows('busy-hours', $period);
+        $values = $period->values();
+        $grid = array_map(fn ($day) => array_map(fn ($fobs) => round(10 * $fobs / $values['heat_weeks']) / 10, $day),
+            self::doorHours($values['heat_from'], $values['heat_to']));
 
-        return [Chart::heatmap(self::DAYS, self::hours(), self::weekGrid($rows, 'avg_fobs_at_door_per_week'), 'Key fobs in a typical week')];
+        return [Chart::heatmap(self::DAYS, self::hours(), $grid, 'Key fobs in a typical week')];
     }
 }
