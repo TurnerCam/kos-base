@@ -21,7 +21,8 @@
     }
 
     function title(spec) {
-        return { display: !!spec.title, text: spec.title || '', align: 'start', font: { weight: 'normal' } };
+        // A line break in the title starts a second line.
+        return { display: !!spec.title, text: (spec.title || '').split('\n'), align: 'start', font: { weight: 'normal' } };
     }
 
     function lineOrBar(spec) {
@@ -75,9 +76,30 @@
         };
     }
 
+    // A pie: one slice per label, coloured in order; tooltips give the share.
+    function pie(spec) {
+        var s = spec.series[0];
+        return {
+            type: 'pie',
+            data: { labels: spec.labels, datasets: [{ label: s.label, data: s.data,
+                backgroundColor: spec.labels.map(function (l, i) { return COLORS[i % COLORS.length]; }),
+                borderColor: '#ffffff', borderWidth: 2 }] },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom' },
+                    title: title(spec),
+                    tooltip: { callbacks: { label: function (c) { return c.label + ': ' + c.formattedValue + (spec.percent ? '%' : ''); } } }
+                }
+            }
+        };
+    }
+
     function heatmap(spec) {
         var columns = spec.labels, rows = spec.rows, cells = [];
-        var max = 0;
+        // scaleMax: a colour scale shared with other choices (see App\Statistics\Chart::choices).
+        var max = spec.scaleMax || 0;
         rows.forEach(function (row, i) {
             columns.forEach(function (column, j) {
                 var v = spec.values[i][j];
@@ -171,7 +193,7 @@
         if (canvas.kosChart) {
             canvas.kosChart.destroy();
         }
-        canvas.kosChart = new Chart(canvas, spec.type === 'matrix' ? heatmap(spec) : lineOrBar(spec));
+        canvas.kosChart = new Chart(canvas, spec.type === 'matrix' ? heatmap(spec) : spec.type === 'pie' ? pie(spec) : lineOrBar(spec));
     }
 
     function drawAll() {
@@ -180,6 +202,17 @@
                 return;
             }
             var spec = JSON.parse(canvas.getAttribute('data-kos-chart'));
+            if (spec.choices) {
+                // A drop-down picks which values the heat map shows.
+                var select = canvas.closest('.kos-chart-block').querySelector('[data-kos-choice]');
+                var pick = function () {
+                    var chosen = spec.choices.options.filter(function (o) { return o.name === select.value; })[0];
+                    draw(canvas, Object.assign({}, spec, { values: chosen.values }));
+                };
+                select.addEventListener('change', pick);
+                pick();
+                return;
+            }
             if (!spec.window) {
                 draw(canvas, spec);
                 return;

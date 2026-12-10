@@ -36,13 +36,15 @@ final class WeeklyVisits extends Report
         $from = $first ? $first->startOfWeek(CarbonImmutable::MONDAY) : $period->weekStart();
         $days = Metrics::series('door_fobs', $from, $period->weekEnd()->addDay());
 
-        $labels = $visits = [];
+        $labels = $years = $visits = [];
         for ($monday = $from; $monday <= $period->weekStart(); $monday = $monday->addWeek()) {
             $labels[] = $monday->format('Y-m-d');
+            // The axis shows only the year, on the first week of each; tooltips give the week.
+            $years[] = $monday->year !== $monday->subWeek()->year ? (string) $monday->year : '';
             $visits[] = (int) array_sum(array_map(fn ($d) => $days[$monday->addDays($d)->format('Y-m-d')] ?? 0, range(0, 6)));
         }
 
-        return [Chart::line($labels)
+        return [Chart::line($labels)->axisLabels($years)
             ->series('Each week', $visits, ['faint' => true])
             ->series('13-week average', self::movingAverage($visits))];
     }

@@ -25,16 +25,23 @@ final class VisitFrequency extends Report
 
     public function about(): string
     {
-        return 'Today\'s members by visits a month over the last 12 months (or since they joined), with each group\'s share of members and share of all visits.';
+        return 'Today\'s members grouped by how often they visit, over the last 12 months (or since they joined). The first pie splits the members into those groups; the second splits all their visits the same way, so a small slice of members with a large slice of visits are the regulars.';
     }
 
     public function charts(Period $period): array
     {
-        $rows = array_slice($this->rows('visit-frequency'), 0, 5);
+        $all = $this->rows('visit-frequency');
+        $rows = array_slice($all, 0, 5);
+        $labels = self::labels($rows, 'how_often');
         $members = max(1, array_sum(self::numbers($rows, 'members')));
+        $tenth = $all[5]['pct_of_all_visits'] ?? null;
 
-        return [Chart::bar(self::labels($rows, 'how_often'))->percent()
-            ->series('Share of members', array_map(fn ($n) => round(100 * $n / $members, 1), self::numbers($rows, 'members')))
-            ->series('Share of visits', self::numbers($rows, 'pct_of_all_visits'))];
+        return [
+            Chart::pie($labels)->percent()->half()->title('Share of members')
+                ->series('Share of members', array_map(fn ($n) => round(100 * $n / $members, 1), self::numbers($rows, 'members'))),
+            Chart::pie($labels)->percent()->half()
+                ->title('Share of visits'.($tenth === null ? '' : "\nThe most frequent tenth of members made ".($tenth + 0).'% of them'))
+                ->series('Share of visits', self::numbers($rows, 'pct_of_all_visits')),
+        ];
     }
 }
