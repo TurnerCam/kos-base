@@ -54,15 +54,13 @@ final class Period
     }
 
     /**
-     * The dates and numbers every report query can use (see Sql). Weeks are Monday to Sunday;
-     * "heat" periods are whole weeks ending with the last complete week.
+     * The dates and numbers every report query can use (see Sql). Weeks are Monday to Sunday.
      *
      * @return array<string, CarbonImmutable|int|float|list<int>>
      */
     public function values(): array
     {
         $monthEnd = $this->monthEnd();
-        $afterLastWeek = $this->weekEnd()->addDay();
         $quarterAfter = $monthEnd->addDay()->startOfQuarter();
 
         return [
@@ -77,12 +75,6 @@ final class Period
             'quarter_after' => $quarterAfter,
             'last_quarter' => $quarterAfter->subMonths(3),
             'week_start' => $this->weekStart(),
-            'heat_weeks' => 156,
-            'heat_from' => $afterLastWeek->subWeeks(156),
-            'heat_to' => $afterLastWeek,
-            'year1_from' => $afterLastWeek->subWeeks(156),
-            'year2_from' => $afterLastWeek->subWeeks(104),
-            'year3_from' => $afterLastWeek->subWeeks(52),
             'max_years' => $monthEnd->year - 2009,
             'season_years' => $this->seasonYears(),
             'season_year_count' => count($this->seasonYears()),

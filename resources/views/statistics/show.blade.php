@@ -24,13 +24,17 @@
         </p>
     </div>
 @else
+    <div class="row">
     @foreach($charts as $chart)
-        <div class="card">
-            <div class="card-body">
-                <x-chart :chart="$chart" />
+        <div class="{{ ($chart['half'] ?? false) ? 'col-lg-6' : 'col-12' }}">
+            <div class="card">
+                <div class="card-body">
+                    <x-chart :chart="$chart" />
+                </div>
             </div>
         </div>
     @endforeach
+    </div>
 
     <p>{{ $report->about() }}</p>
     <p class="text-muted small">

@@ -1,10 +1,10 @@
 -- Last visit: for today's members, how many months ago their last visit was.
 -- months_ago counts back from the last complete month (0 = visited that month). One row per month
--- for 24 months, then one row for everything older.
+-- for the last 12 months, then one row (months_ago 12) for everyone whose last visit is older.
 -- Member means active or on hiatus; a suspended member counts as whatever they were before.
 -- A visit is one member with a successful pass through any door on one day, Toronto time.
 WITH RECURSIVE months AS (
-    SELECT 0 AS m UNION ALL SELECT m + 1 FROM months WHERE m < 24
+    SELECT 0 AS m UNION ALL SELECT m + 1 FROM months WHERE m < 12
 ),
 st AS (
     SELECT s.id, s.user_id, s.status, DATE(CONVERT_TZ(s.created_at, '+00:00', 'America/Toronto')) AS d,
@@ -39,11 +39,11 @@ last_visit AS (
 ),
 per_member AS (
     SELECT m.user_id, m.status,
-           LEAST(TIMESTAMPDIFF(MONTH, DATE_FORMAT(v.d, '%Y-%m-01'), {month_start}), 24) AS months_ago
+           LEAST(TIMESTAMPDIFF(MONTH, DATE_FORMAT(v.d, '%Y-%m-01'), {month_start}), 12) AS months_ago
     FROM current_members m LEFT JOIN last_visit v ON v.user_id = m.user_id
 )
 SELECT months.m AS months_ago,
-       DATE_FORMAT({month_start} - INTERVAL months.m MONTH, '%M %Y') AS month_of_last_visit,
+       IF(months.m = 12, 'Over a year ago', DATE_FORMAT({month_start} - INTERVAL months.m MONTH, '%M %Y')) AS month_of_last_visit,
        COUNT(p.user_id) AS members,
        COALESCE(SUM(p.status = 'active'), 0) AS active,
        COALESCE(SUM(p.status = 'hiatus'), 0) AS on_hiatus,

@@ -35,7 +35,6 @@ final class Catalogue
             new R\FadeOut,
             new R\Comebacks,
             new R\VisitFrequency,
-            new R\BusyHoursByYear,
             new R\DistanceAndStaying,
             new R\Seasons,
             new R\EveningArrivals,
