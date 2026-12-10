@@ -25,6 +25,22 @@
         return { display: !!spec.title, text: (spec.title || '').split('\n'), align: 'start', font: { weight: 'normal' } };
     }
 
+    // Tooltip lines: a % sign for percentages, and with spec.total a "Total" line after the
+    // series, in the same style.
+    function tooltipCallbacks(spec) {
+        var callbacks = {};
+        if (spec.percent) {
+            callbacks.label = function (c) { return c.dataset.label + ': ' + c.formattedValue + '%'; };
+        }
+        if (spec.total) {
+            callbacks.afterBody = function (items) {
+                var sum = items.reduce(function (total, item) { return total + (item.raw || 0); }, 0);
+                return 'Total: ' + sum.toLocaleString();
+            };
+        }
+        return callbacks;
+    }
+
     function lineOrBar(spec) {
         var next = 0;
         var many = spec.labels.length > 100;
@@ -59,7 +75,7 @@
                 plugins: {
                     legend: { display: datasets.length > 1 },
                     title: title(spec),
-                    tooltip: spec.percent ? { callbacks: { label: function (c) { return c.dataset.label + ': ' + c.formattedValue + '%'; } } } : {}
+                    tooltip: { callbacks: tooltipCallbacks(spec) }
                 },
                 scales: {
                     // axisLabels: the axis's own labels, one per point ('' for none); the labels
