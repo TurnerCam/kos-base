@@ -54,7 +54,7 @@ final class Register
      * @var list<string>
      */
     public const SNAPSHOTS = [
-        'statuses', 'tenure', 'distance', 'last-visit', 'visit-frequency', 'retention', 'interview-outcomes',
+        'statuses', 'tenure', 'distance', 'last-visit', 'visit-frequency', 'retention', 'interview-outcomes', 'interview-years',
         'length-of-stay', 'hiatuses', 'cancellations', 'comebacks', 'fade-out', 'early-visits', 'distance-and-staying',
     ];
 }

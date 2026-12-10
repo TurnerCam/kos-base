@@ -3,7 +3,6 @@
 namespace App\Metrics;
 
 use App\Statistics\Period;
-use App\Statistics\Reports\Interviews;
 use App\Statistics\Sql;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -130,12 +129,12 @@ final class Builder
         return $rows;
     }
 
-    /** Interviews each month, from the Interviews report's query. */
+    /** Interviews each month, from the interviews query. */
     private function interviews(Period $period): array
     {
         return array_map(
             fn ($month) => self::row('interviews', 'month', $month['month'].'-01', $month['interviews']),
-            Sql::rows('interviews', ['apps_from' => Interviews::firstApplicationMonth($period)] + $period->values()),
+            Sql::rows('interviews', ['apps_from' => self::firstApplicationMonth($period)] + $period->values()),
         );
     }
 
@@ -155,13 +154,22 @@ final class Builder
         );
     }
 
+    /** The first month with an application (or the last complete month when there are none). */
+    private static function firstApplicationMonth(Period $period): CarbonImmutable
+    {
+        $first = DB::table('form_submissions')->where('special_form', 'new_user_app')->min('created_at');
+
+        return $first ? CarbonImmutable::parse($first)->startOfMonth() : $period->monthStart();
+    }
+
     /** Each snapshot report's breakdown, from its query. */
     private function snapshots(Period $period): array
     {
-        $applications = ['apps_quarter' => Interviews::firstApplicationMonth($period)->startOfQuarter()];
+        $first = self::firstApplicationMonth($period);
+        $applications = ['apps_quarter' => $first->startOfQuarter(), 'apps_from' => $first];
         $rows = [];
         foreach (Register::SNAPSHOTS as $name) {
-            $extra = in_array($name, ['retention', 'interview-outcomes'], true) ? $applications : [];
+            $extra = in_array($name, ['retention', 'interview-outcomes', 'interview-years'], true) ? $applications : [];
             foreach (self::snapshotRows($name, Sql::rows($name, $extra + $period->values())) as $row) {
                 $rows[] = $row;
             }
