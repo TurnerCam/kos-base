@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Statistics;
 
+use App\Metrics\Register;
 use App\Statistics\Catalogue;
 use App\Statistics\Period;
 use App\Statistics\Sql;
@@ -49,7 +50,9 @@ final class SqlTest extends TestCase
     }
 
     /**
-     * Expects: each report's name gives a unique page address, and each query file belongs to a report.
+     * Expects: each report's name gives a unique page address, and each query file belongs to a
+     * report or is in the metrics register (a series such as interviews each month, or a snapshot
+     * such as the yearly interview table).
      */
     public function test_report_names_and_query_files_match_up(): void
     {
@@ -57,6 +60,7 @@ final class SqlTest extends TestCase
         $this->assertSame(array_unique($slugs), $slugs, 'two reports share an address');
 
         $queries = array_map(fn ($f) => basename($f, '.sql'), glob(app_path('Statistics/sql/*.sql')));
-        $this->assertSame([], array_values(array_diff($queries, $slugs)), 'query files with no report of that name');
+        $series = array_filter(array_column(Register::SERIES, 'query'));
+        $this->assertSame([], array_values(array_diff($queries, $slugs, $series, Register::SNAPSHOTS)), 'query files with no report or series');
     }
 }

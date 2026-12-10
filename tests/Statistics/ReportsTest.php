@@ -12,6 +12,7 @@ use App\Models\UserRole;
 use App\Statistics\Catalogue;
 use App\Statistics\Period;
 use App\Statistics\Reports\Distance;
+use App\Statistics\Reports\InterviewOutcomes;
 use App\Statistics\Reports\Statuses;
 use App\Statistics\Reports\WeeklyVisits;
 use Carbon\CarbonImmutable;
@@ -159,6 +160,25 @@ final class ReportsTest extends TestCase
 
         $this->assertSame('0 to 3 km', $chart['labels'][0]);
         $this->assertSame(2, $chart['series'][0]['data'][0]);
+    }
+
+    /**
+     * The yearly table under Interview outcomes. The three members were interviewed in May 2023,
+     * January 2024 and March 2025, and all joined; nobody was interviewed in 2026. Today is in
+     * December 2026, so 2026 runs January to November.
+     *
+     * Expects: one row per year from 2023 to 2026; 2026 is labelled as a part year and compared
+     * with January to November 2025 (1 interview, so -1, -100%); a year with no change shows 0.
+     */
+    public function test_interview_outcomes_has_a_yearly_table(): void
+    {
+        $this->history();
+
+        $rows = (new InterviewOutcomes)->tables($this->period)[0]->toArray()['rows'];
+
+        $this->assertSame(['2023', '2024', '2025', '2026 (January to November)'], array_column($rows, 0));
+        $this->assertSame(['2024', 1, '0', 1, '0', 0, '0'], $rows[1]);
+        $this->assertSame(['2026 (January to November)', 0, '-1 (-100%)', 0, '-1 (-100%)', 0, '0'], $rows[3]);
     }
 
     /**

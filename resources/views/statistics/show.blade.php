@@ -36,6 +36,33 @@
     @endforeach
     </div>
 
+    @foreach($tables as $table)
+        <div class="card">
+            <div class="card-header"><h3 class="card-title">{{ $table['title'] }}</h3></div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-striped mb-0">
+                    <thead><tr>
+                        @foreach($table['headers'] as $i => $header)
+                            <th @class(['text-right' => $i > 0])>{{ $header }}</th>
+                        @endforeach
+                    </tr></thead>
+                    <tbody>
+                        @foreach($table['rows'] as $row)
+                            <tr>
+                                @foreach($row as $i => $cell)
+                                    <td @class(['text-right' => $i > 0, 'text-nowrap'])>{{ $cell }}</td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @if($table['note'])
+                <div class="card-footer text-muted small">{{ $table['note'] }}</div>
+            @endif
+        </div>
+    @endforeach
+
     <p>{{ $report->about() }}</p>
     <p class="text-muted small">
         Statistics presented are current to {{ \Carbon\CarbonImmutable::parse($build->as_of)->subDay()->format('j F Y') }}.

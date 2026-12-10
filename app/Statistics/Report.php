@@ -115,6 +115,12 @@ abstract class Report
         return $grid;
     }
 
+    /** @return list<Table> tables shown under the charts */
+    public function tables(Period $period): array
+    {
+        return [];
+    }
+
     /** Where outside data comes from, when a report uses any. */
     public function credits(): ?string
     {

@@ -88,6 +88,14 @@ final class Chart
         return $this;
     }
 
+    /** Hovering over a point also shows the total of all series there ("Total: 40"). */
+    public function withTotal(): self
+    {
+        $this->spec['total'] = true;
+
+        return $this;
+    }
+
     /** Values are percentages: the axis and tooltips show a % sign. */
     public function percent(): self
     {
