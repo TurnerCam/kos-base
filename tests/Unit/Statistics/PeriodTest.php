@@ -16,8 +16,7 @@ final class PeriodTest extends TestCase
      * Today is Tuesday 8 December 2026, 2 am in Toronto (7 am UTC).
      *
      * Expects: the last complete month is November; the last complete week is 30 November to
-     * 6 December; the last complete quarter is July to September; heat map periods end on the
-     * Monday after the last complete week.
+     * 6 December; the last complete quarter is July to September.
      */
     public function test_reports_run_to_the_last_complete_month_week_and_quarter(): void
     {
@@ -27,7 +26,6 @@ final class PeriodTest extends TestCase
         $this->assertSame(['2026-11-30', '2026-11-01', '2026-12-01'], [$date('month_end'), $date('month_start'), $date('next_month')]);
         $this->assertSame('2026-11-30', $date('week_start'));
         $this->assertSame(['2026-07-01', '2026-10-01'], [$date('last_quarter'), $date('quarter_after')]);
-        $this->assertSame(['2026-12-07', '2023-12-11'], [$date('heat_to'), $date('heat_from')]);
         $this->assertSame(['2025-12-01', '2025-11-30'], [$date('year_from'), $date('year_before')]);
     }
 

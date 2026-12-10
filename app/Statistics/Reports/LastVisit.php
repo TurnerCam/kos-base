@@ -15,7 +15,7 @@ final class LastVisit extends Report
 
     public function question(): string
     {
-        return 'When did today\'s active members last visit?';
+        return 'When did active members last visit?';
     }
 
     public function group(): string
@@ -25,14 +25,13 @@ final class LastVisit extends Report
 
     public function about(): string
     {
-        return 'Active members by the month of their last visit through any door, going back two years. Members with no visit recorded are left out.';
+        return 'Active members by the month of their last visit through any door, over the last 12 complete months. The last bar is everyone whose last visit was longer ago than that. Members with no visit recorded are left out.';
     }
 
     public function charts(Period $period): array
     {
         $rows = array_values(array_filter($this->rows('last-visit'), fn ($r) => $r['months_ago'] !== null));
         $labels = self::labels($rows, 'month_of_last_visit');
-        $labels[count($labels) - 1] .= ' or earlier';
 
         return [Chart::bar($labels)->axes('Month of last visit')->series('Active members', self::numbers($rows, 'active'))];
     }
