@@ -10,6 +10,17 @@
                 min="{{ $window['min'] }}" max="{{ $window['max'] }}" step="{{ $window['step'] }}" value="{{ $window['default'] }}">
         </div>
     @endisset
+    @isset($chart['choices'])
+        @php($choices = $chart['choices'])
+        <div class="d-flex align-items-center mb-2">
+            <label class="mb-0 mr-3 text-nowrap" for="{{ $id = 'kos-choice-'.uniqid() }}">{{ $choices['label'] }}</label>
+            <select class="custom-select" style="max-width: 12rem;" id="{{ $id }}" data-kos-choice>
+                @foreach($choices['options'] as $option)
+                    <option value="{{ $option['name'] }}" @selected($option['name'] === $choices['default'])>{{ $option['name'] }}</option>
+                @endforeach
+            </select>
+        </div>
+    @endisset
     <div class="kos-chart" style="position: relative; height: {{ $chart['height'] ?? ($chart['type'] === 'matrix' ? 260 : 320) }}px;">
         <canvas data-kos-chart="{{ json_encode($chart) }}" role="img" aria-label="{{ $chart['title'] ?? 'Chart' }}"></canvas>
     </div>

@@ -12,7 +12,7 @@ final class Chart
     private array $spec;
 
     /**
-     * @param  'line'|'bar'|'matrix'  $type
+     * @param  'line'|'bar'|'matrix'|'pie'  $type
      * @param  list<string>  $labels
      */
     private function __construct(string $type, array $labels)
@@ -30,6 +30,17 @@ final class Chart
     public static function bar(array $labels): self
     {
         return new self('bar', $labels);
+    }
+
+    /**
+     * A pie: one slice per label, from one series. Slices take the colours in order, so two pies
+     * with the same labels match.
+     *
+     * @param  list<string>  $labels
+     */
+    public static function pie(array $labels): self
+    {
+        return new self('pie', $labels);
     }
 
     /**
@@ -62,6 +73,7 @@ final class Chart
         return $this;
     }
 
+    /** A line break ("\n") starts a second line. */
     public function title(string $title): self
     {
         $this->spec['title'] = $title;
@@ -131,6 +143,49 @@ final class Chart
     public function blocksInYearsAbove(int $above, int $perYear): self
     {
         $this->spec['window']['blocks']['years'] = ['above' => $above, 'perYear' => $perYear];
+
+        return $this;
+    }
+
+    /**
+     * The x axis's own labels, one per point ('' for none), such as the year on the first week
+     * of each year. The chart's labels are then shown only in tooltips.
+     *
+     * @param  list<string>  $labels
+     */
+    public function axisLabels(array $labels): self
+    {
+        $this->spec['axisLabels'] = array_values(array_map('strval', $labels));
+
+        return $this;
+    }
+
+    /**
+     * For a heat map: a drop-down named $label to show other values instead. $options maps each
+     * choice's name to its values ($values[row][column]); $default is the one shown first. All
+     * choices share one colour scale, so they compare.
+     *
+     * @param  array<string, list<list<int|float>>>  $options
+     */
+    public function choices(string $label, array $options, string $default): self
+    {
+        $this->spec['choices'] = [
+            'label' => $label,
+            'default' => $default,
+            'options' => array_map(fn ($name, $values) => [
+                'name' => (string) $name,
+                'values' => array_map(fn ($row) => array_map(fn ($v) => (float) $v, array_values($row)), array_values($values)),
+            ], array_keys($options), array_values($options)),
+        ];
+        $this->spec['scaleMax'] = (float) max(0, ...array_map(fn ($values) => max(0, ...array_map(fn ($row) => max(0, ...$row), $values)), array_values($options)));
+
+        return $this;
+    }
+
+    /** Takes half the page's width on wide screens, so two charts sit side by side. */
+    public function half(): self
+    {
+        $this->spec['half'] = true;
 
         return $this;
     }
