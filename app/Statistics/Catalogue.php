@@ -10,15 +10,13 @@ use App\Statistics\Reports as R;
 final class Catalogue
 {
     /** The sections of the Statistics page, in order. */
-    public const GROUPS = ['Visits', 'Membership', 'Joining', 'Staying', 'Tools', 'Coming later'];
+    public const GROUPS = ['Visits', 'Membership', 'Staying', 'Tools', 'Coming later'];
 
     /** @return list<Report> */
     public static function all(): array
     {
         return [
             new R\MemberVisits,
-            new R\Interviews,
-            new R\InterviewOutcomes,
             new R\Retention,
             new R\Membership,
             new R\Statuses,
@@ -37,6 +35,7 @@ final class Catalogue
             new R\VisitFrequency,
             new R\DistanceAndStaying,
             new R\Seasons,
+            new R\InterviewOutcomes,
             new R\EveningArrivals,
             ...self::placeholders(),
         ];
@@ -90,7 +89,7 @@ final class Catalogue
             new Placeholder('Pronouns', 'How do members\' pronouns break down, today and at each year end?', 'Membership',
                 'Members grouped by the pronouns they gave in kOS, today and at the end of each recent year. Pronouns typed in as free '
                 .'text are grouped, never shown as typed, and small groups are combined.'),
-            new Placeholder('Applicants by pronoun', 'Who is applying and joining each year, by pronoun?', 'Joining',
+            new Placeholder('Applicants by pronoun', 'Who is applying and joining each year, by pronoun?', 'Membership',
                 'People interviewed each year, grouped by the pronouns given on their application, and how many of them joined.'),
         ];
     }

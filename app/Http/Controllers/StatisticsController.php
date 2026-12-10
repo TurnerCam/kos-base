@@ -28,6 +28,7 @@ class StatisticsController extends Controller
         return view('statistics.show', [
             'report' => $found,
             'charts' => $build && ! $found->isPlaceholder() ? array_map(fn ($chart) => $chart->toArray(), $found->charts($period)) : [],
+            'tables' => $build && ! $found->isPlaceholder() ? array_map(fn ($table) => $table->toArray(), $found->tables($period)) : [],
             'period' => $period,
             'build' => $build,
         ]);
