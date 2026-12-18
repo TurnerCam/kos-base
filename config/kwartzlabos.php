@@ -20,18 +20,22 @@ return [
     'membership_coordinator' => [
         'name' => 'Carlo Isola',
     ],
-    'membership_app' => [                       // membership app email configuration for admin and members mailings
+    // membership app email configuration for admin and members mailings. The list addresses come
+    // from .env and are empty by default, so a test, staging or demo copy never mails the real
+    // lists; with no address, that copy isn't sent (a warning is logged). The monthly recent
+    // members email also goes to the admin address.
+    'membership_app' => [
         'admin' => [
-            'to' => 'bod@kwartzlab.ca',
+            'to' => env('MEMBER_APP_ADMIN_TO'),
             'cc' => null,
             'replyto' => null,
             'subject' => 'New Member App [BoD Version]',
         ],
 
         'members' => [
-            'to' => 'members@kwartzlab.ca',
+            'to' => env('MEMBER_APP_MEMBERS_TO'),
             'cc' => null,
-            'replyto' => 'members@kwartzlab.ca',
+            'replyto' => env('MEMBER_APP_MEMBERS_TO'),
             'subject' => 'New Member Application',
         ],
 
