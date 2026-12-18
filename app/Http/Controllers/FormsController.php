@@ -198,6 +198,8 @@ class FormsController extends Controller
     public function show($id)
     {
         $form = Form::findOrFail($id);
+        // a disabled form is answered as if it didn't exist
+        abort_if($form->status === 'disabled', 404);
         \Session::flash('skip_individual_errors', 1);
 
         if ($form != null) {
@@ -304,6 +306,8 @@ class FormsController extends Controller
         session(['last_image_upload' => null]);
 
         $form = Form::findOrFail($request->input('form_id'));
+        // a disabled form takes no submissions
+        abort_if($form->status === 'disabled', 404);
 
         if ($form != null) {
             $form_fields = json_decode($form->fields);
