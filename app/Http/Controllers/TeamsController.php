@@ -376,6 +376,10 @@ class TeamsController extends Controller
         // save Team changes
         $team->save();
 
+        // the edit form lists only active members, so only their roles can be changed here; roles of
+        // anyone else (on hiatus, suspended, former members) are left alone
+        $listed = User::where('status', 'active')->pluck('id')->all();
+
         // process team assignment changes
         foreach (config('kwartzlabos.team_roles') as $team_role => $team_data) {
             // only allow team leads to be changed by team managers. The edit form does not show the
@@ -395,7 +399,7 @@ class TeamsController extends Controller
                         // find all relevant assignments and delete those which aren't in the form input
                         $role_members = $team->role_members($team_role)->get();
                         foreach ($role_members as $role_member) {
-                            if (! in_array($role_member['user_id'], $request->input($team_role))) {
+                            if (in_array($role_member['user_id'], $listed) && ! in_array($role_member['user_id'], $request->input($team_role))) {
                                 $role_member->delete();
                             }
                         }
@@ -405,7 +409,9 @@ class TeamsController extends Controller
                     $role_members = $team->role_members($team_role)->get();
                     if ($role_members != false) {
                         foreach ($role_members as $role_member) {
-                            $role_member->delete();
+                            if (in_array($role_member['user_id'], $listed)) {
+                                $role_member->delete();
+                            }
                         }
                     }
                 }
